@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -706,6 +706,36 @@ enable_search_process_long_lifespan = <boolean>
 * NOTE: Do not change this setting unless instructed to do so by Splunk Support.
 * Default: true
 
+search_tier_restore = <boolean>
+* Whether or not the Splunk platform accepts search tier restore requests for
+  search head clusters and coordinates configuration restore operations.
+* A value of "true" means the Splunk platform accepts search tier restore
+  requests for search head clusters and coordinates configuration restore
+  operations.
+* A value of "false" means the Splunk platform rejects search tier restore
+  requests for search head clusters and does not coordinate configuration
+  restore operations.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* The search tier restore endpoint supports search head cluster environments
+  only.
+* Default: false
+
+search_tier_restore_mutation_drain_timeout = <string>
+* The maximum time that the Splunk platform waits for active configuration
+  replication operations to finish. During this wait, the search tier restore
+  process blocks new configuration replication operations from starting.
+* The Splunk platform uses configuration replication operations to update the
+  configuration shared among search head cluster members.
+* Specify a positive duration with a time unit suffix, such as "600s" or
+  "10m".
+* If the timeout expires, the current restore operation stops waiting and
+  fails.
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
+* You must restart the Splunk platform for changes to this setting to take
+  effect.
+* Default: 10m (10 minutes)
+
 display_version_with_patch = <boolean>
 * Whether or not the Splunk platform includes the patch number in the
   version string, even when the patch number is zero.
@@ -796,13 +826,62 @@ cgroup_location = <string>
 * Default: auto
 
 allowed_unarchive_commands = <comma-separated list>
-* A list of *nix shell commands that the 'unarchive_cmd' setting
-  in the props.conf configuration file can run. 
-* This setting is only applicable when 'unarchive_cmd_start_mode'
-  has a value of "direct".
-* NOTE: Leaving this setting with no value means that 'unarchive_cmd'
-  can run any shell command, which is a potential security risk.
-* Default: Empty string ('unarchive_cmd' can use any shell command.)
+* REMOVED. The Splunk platform no longer uses this comma-separated
+  executable-only setting in the [general] stanza. To approve an external
+  unarchive command, add its complete invocation to
+  the [allowed_unarchive_commands] stanza. An existing executable list
+  alone does not authorize an invocation.
+
+[allowed_unarchive_commands]
+* Defines approved external commands for extracting archive data. Each entry
+  approves one executable and its complete list of configured arguments for
+  the 'props.conf:[source::<source>]/unarchive_cmd' setting.
+
+<name> = <string>
+* Approves one complete invocation for
+  'props.conf:[source::<source>]/unarchive_cmd'.
+* Specify the executable followed by its arguments, in execution order.
+* Choose a nonempty, unique label for <name>. The label identifies the approval
+  entry, not the executable. Specify the invocation, not this label, in
+  'props.conf:[source::<source>]/unarchive_cmd'. Use separate labels to approve
+  multiple invocations of the same executable.
+* Applies to direct-mode execution, including indexing preview. Normal
+  ingestion in shell mode does not apply this allowlist.
+* The executable and every configured argument must match one approved
+  invocation. Matching is case-sensitive and preserves argument order.
+* Avoid environment variables in approval entries. The Splunk platform
+  treats these references as literal text.
+* The Splunk platform expands environment variables in 'unarchive_cmd'
+  before parsing it into executable and argument tokens. Quoting and
+  whitespace may differ if they produce the same tokens. Quote paths or
+  arguments containing spaces.
+* The Splunk platform does not interpret or normalize options. For example,
+  '-cd' does not match '-c -d', and '--stdout' does not match '-c'.
+* Matching does not support wildcards, prefixes, optional arguments, or
+  combining arguments from different entries. Commas are literal characters,
+  not separators between invocations.
+* Executable paths in the configured command match after environment-variable
+  substitution. An entry for 'gzip' does not approve '/usr/bin/gzip'. The
+  Splunk platform locates bare executable names through the process search
+  path. Prefer absolute paths to select a specific executable.
+* Malformed command lines, including unterminated quotes and empty argument
+  tokens, do not authorize an invocation.
+* If no entries authorize the invocation, the Splunk platform denies the
+  external unarchive command.
+* The Splunk platform does not require an allowlist entry for a value of
+  "_auto" in 'props.conf:[source::<source>]/unarchive_cmd'.
+* Default: The following approved invocations, including the external commands
+  in the shipped props.conf file:
+  * On non-Windows platforms:
+    * gzip = gzip -cd -
+    * bzip2 = bzip2 -cd -
+    * tar_gzip = tar xfzO -
+  * On Windows:
+    * compress = splunk-compresstool -Z
+    * bzip2 = splunk-compresstool -b
+    * gzip = splunk-compresstool -g
+  * On all platforms:
+    * zstd = zstd --stdout -d
 
 ############################################################################
 # Configuration API Audit
@@ -910,9 +989,8 @@ exclude_fields = <comma-separated list>
 pass4SymmKey = <passphrase string>
     * Authenticates traffic between the deployment server (DS) and its
       deployment clients (DCs).
-    * By default, DS-DCs passphrase authentication key is disabled. To enable
-      DS-DCs passphrase authentication, you must *also* add the following
-      line to the [broker:broker] stanza in the restmap.conf file:
+    * For DS-DCs passphrase authentication to be effective, the following
+      line must be present in the [broker:broker] stanza in the restmap.conf file:
           requireAuthentication = true
     * If the key is not set in the [deployment] stanza, the key is looked
       for in the [general] stanza.
@@ -1439,26 +1517,52 @@ serverCertDataplane = <string>
 * The full path to the server data plane certificate.
 * The server data plane certificate is used by the HTTP servers within
   helper processes to secure communications between those processes. It is
-  separate from the standard server certificate.
+  separate from the standard server certificate. Helper processes use this
+  certificate only for communication on the localhost.
 * Splunk helper processes run alongside the Splunk daemon and implement
   certain functionalities that do not exist inside the Splunk daemon.
-* The Splunk daemon auto-generates all certificates when you start Splunk
-  Enterprise the first time.
+* The Splunk daemon auto-generates this certificate each time you start
+  Splunk Enterprise unless the 'autoGeneratedSelfSigned' setting has
+  a value of "false".
 * Where applicable, replace the default certificate with a certificate
-  that you either create on your own or obtain from a third party. Both this
-  server data plane certificate and the server certificate referenced 
-  by the 'serverCert' setting must use the same certificate authority
-  (CA) store file during their creation.
-* For more information about certificates, and how to obtain, create,
-  and install them, search the Securing Splunk Enterprise Manual 
-  for "Introduction to Securing the Splunk Platform with TLS".
-* The server data plane certificate must be in privacy-enhanced mail (PEM) format.
+  that you create on your own. You must also set
+  the 'autoGeneratedSelfSigned' setting to "false" to turn off automatic
+  certificate generation. Requirements for a certificate that you create:
+  * The certificate must be self-signed and identify the localhost with:
+    Common Name (CN) = localhost and
+    Subject Alternative Name (SAN) IP address = 127.0.0.1.
+  * The certificate file must be a single file that contains the server
+    certificate, the matching unencrypted RSA private key, any intermediate
+    certificate authority (CA) certificates, and the root CA certificate.
+  * The Splunk platform does not read CA certificates from the operating system
+    certificate store for this connection. Include the CA certificates in the
+    certificate file.
+  * The server certificate must be in privacy-enhanced mail (PEM) format.
+* For more information about data plane certificate, and how to create,
+  and install it, search the Securing Splunk Enterprise Manual
+  for "How to create, sign, and prepare your own TLS certificates for
+  dataplane use".
 * Default: $SPLUNK_HOME/etc/auth/server_dp.pem
 
 certDPCreateScript = <string>
 * The creation script for generating the server data plane certificate when
   you start Splunk Enterprise for the first time.
 * Default: $SPLUNK_HOME/bin/splunk, createssl, server-cert-dp
+
+autoGeneratedSelfSigned = <boolean>
+* Whether or not Splunk software automatically generates and overwrites
+  the server data plane certificate that the 'serverCertDataplane' setting
+  specifies.
+* A value of "true" means Splunk software automatically generates
+  a self-signed server data plane certificate and overwrites the file at the
+  path that the 'serverCertDataplane' setting specifies, if the file exists.
+* A value of "false" means Splunk software uses the certificate file at
+  the path that the 'serverCertDataplane' setting specifies, and does not
+  overwrite that file. If that file does not exist, Splunk Enterprise fails
+  to start.
+* Use a value of "false" when you replace the default certificate with a
+  certificate that you create.
+* Default: true
 
 ############################################################################
 # TLS certificate configuration for 'etcd' cluster
@@ -1714,19 +1818,16 @@ parallel_presign_url_max_concurrency = <positive integer>
 * Default: 4
 
 enable_delta_share_partition = <boolean>
-* Whether or not splunkd exposes MDL partition metadata in Delta Sharing
-  responses.
-* A value of "true" means splunkd includes MDL partition metadata in Delta
-  Sharing responses. Query Table Metadata returns partition column names
-  from the configured catalog provider, and read-data file actions return
-  per-file partition values from the ".files" metadata table.
-* A value of "false" means splunkd omits partition metadata from Delta
-  Sharing responses. Query Table Metadata returns an empty
-  'partitionColumns' array, and read-data file actions return an empty
-  'partitionValues' map.
-* Set this setting to "false" if Iceberg partition fields from Splunk Cloud
-  Services (SCS) or the Federated Analytics Service (FAS) cause compatibility
-  issues with Delta Sharing clients.
+* Whether or not splunkd includes all partition columns from the Splunk Data
+  Catalog in Machine Data Lake (MDL) Delta Sharing responses.
+* A value of "true" means splunkd includes all partition columns from the
+  Splunk Data Catalog in Query Table Metadata responses and includes all
+  per-file partition values from the ".files" metadata table in read-data
+  file actions.
+* A value of "false" means splunkd includes only partition columns that
+  also exist in the table schema, such as "sourcetype". splunkd excludes
+  derived partition columns, such as "year", "month", and "day", and their
+  per-file values from Delta Sharing responses.
 * Default: true
 
 catalog.uri = <string>
@@ -2584,7 +2685,8 @@ EXCLUDE-<class> = <glob expression>
 * Further excludes can be added at the splunk diag command line, but there
   is no facility to disable configuration-based excludes at the command
   line.
-* There is one exclude by default, for the splunk.secret file.
+* There are default excludes for local auth material, large lookup index files,
+  replication ops.json, and KV Store decrypted runtime PEM files.
 
 # the following commands can be overridden entirely by their command-line
 # equivalents.
@@ -5074,6 +5176,47 @@ backup_path = <string>
 * For search head clusters, this directory resides on the deployer.
 * Default: $SPLUNK_HOME/var/backup
 
+[search_tier_restore:preserve_target]
+* Use this stanza to define restore selectors that preserve target identity
+  values when the Splunk platform restores search tier configuration.
+
+<name> = <string>
+* Specifies a named restore rule that identifies a selector whose target value
+  the Splunk platform preserves during search tier restore.
+* Specify selectors relative to $SPLUNK_HOME/etc.
+* File or path selector example: auth/splunk.secret
+* Glob path selector examples:
+  apps/*/default/...
+  shcluster/apps/*/default/...
+* Field selector example:
+  system/local/server.conf:general:serverName
+* Field selectors require an exact file path and stanza name. For the setting
+  name, specify an exact name or '*' to preserve the entire stanza.
+* Whole-stanza selector syntax example:
+  system/local/server.conf:search_tier_restore:preserve_target:*
+* For file or path selectors, the Splunk platform does not restore matching
+  source files.
+* For field selectors, the Splunk platform merges the source .conf or .cfg file
+  and retains the target field value.
+* If the target field does not exist, the Splunk platform removes the source
+  field from the target file.
+* When the setting name is '*', the Splunk platform preserves the entire
+  target stanza and removes any source-only settings from that stanza.
+* If the setting name is '*' and the target stanza does not exist, the
+  Splunk platform removes the source stanza.
+* Set a named rule to "disabled" in a later configuration layer to make the
+  rule unavailable.
+* The Splunk platform restores source content when no rule matches it.
+* Default rules preserve splunk.secret, passwd, the instance globally unique
+  identifier (GUID), serverName, pass4SymmKey values, search head cluster
+  identity fields, system/default, app default directories, shcluster app
+  default directories, authentication-sensitive local configuration files, and
+  authentication directory contents.
+* The default rules also preserve 'search_tier_restore' in [general] and
+  'path' in [search_tier_backup].
+* The default rules also preserve custom rules in
+  [search_tier_restore:preserve_target] in system/local/server.conf.
+
 ############################################################################
 # search head clustering configuration
 ############################################################################
@@ -6416,6 +6559,44 @@ sslPassword = <string>
 * No default.
 
 ############################################################################
+# External KVService TLS Client configuration
+############################################################################
+
+[kvserviceSslClientConfig]
+* Controls TLS server verification for external KV Service requests that use an
+  explicit HTTPS 'kvserviceConnectionString' in the [kvstore] stanza.
+* Uses the CA trust selection configured in the [sslConfig] stanza, including
+  'sslRootCAPath', 'caTrustStore', and 'caTrustStorePath'. Verification flags and
+  client certificates from other stanzas are not inherited.
+* Uses the global client TLS protocol and cipher policy. HTTPS redirects are
+  not followed.
+* Certificate and hostname verification are turned off by default. Turn on both
+  verification settings to validate the certificate presented by the TLS
+  endpoint and verify that it matches the DNS hostname in
+  'kvserviceConnectionString'.
+* Restart your Splunk Enterprise instance after changing these settings or its
+  CA trust configuration. When verification is turned on, a verification
+  failure rejects the connection; there is no automatic fallback to unverified
+  TLS or HTTP.
+
+sslVerifyServerCert = <boolean>
+* Whether or not to validate the certificate presented by the TLS endpoint,
+  which can be either KV Service or a gateway.
+* Default: false
+
+sslVerifyServerName = <boolean>
+* Whether or not to verify if the hostname in the 'kvserviceConnectionString'
+  setting matches the certificate presented by the TLS endpoint, which can be
+  either KV Service or a gateway.
+* A value of "true" means the KV Service client verifies the hostname. Requires
+  a DNS hostname and 'sslVerifyServerCert' set to "true".
+* A value of "false" means the KV Service client does not verify the hostname.
+* IP addresses and localhost are not supported for hostname verification.
+* To turn off both certificate and hostname verification, set both
+  'sslVerifyServerCert' and 'sslVerifyServerName' to "false".
+* Default: false
+
+############################################################################
 # Indexer Discovery configuration
 ############################################################################
 [indexer_discovery]
@@ -6606,6 +6787,33 @@ signatureVersion.v3.iterationCount = <positive integer>
   setting. The ceiling prevents a hostile peer from forcing the
   receiver into expensive key derivations.
 * Default: 10000
+
+signatureVersion.v3.saltRotation = <unsigned integer>
+* The period of time, in seconds, during which the Splunk platform continues
+  to use the same random salt and the key that it derives from that salt
+  when it generates signature version "v3" authentication data.
+* This setting applies only when 'signatureVersion' includes "v3" as
+  a value.
+* The Splunk platform runs the Password-Based Key Derivation Function 2
+  (PBKDF2) once for each salt to derive the key, and reuses that key for
+  every request that it signs during the period.
+* When the Splunk platform signs the first request after the period ends, it
+  draws a new random salt and derives the key again.
+* While the Splunk platform derives the new key, requests that it signs at the
+  same time can keep using the previous key until that key is twice the
+  period old.
+* A signing key can stay in memory after the period ends, until the Splunk
+  platform signs the next request and derives a new key.
+* A short period limits how long the Splunk platform can use one signing key.
+  A long period reduces the CPU time that the Splunk platform spends on key
+  derivation.
+* A value of "0" means the Splunk platform draws a new salt, and runs PBKDF2
+  again, for every request that it signs.
+* The Splunk platform rejects values above 86400 or that are not
+  unsigned integers and uses the default instead.
+* You must restart the Splunk platform for changes to this setting to take
+  effect.
+* Default: 300
 
 ############################################################################
 # Cache Manager Configuration
@@ -7118,8 +7326,8 @@ mvl-enabled = <boolean>
 * Default: false
 
 tenant = <string>
-* The Splunk Cloud Services (SCS) tenant that this Enterprise Cloud
-  instance should use for authentication and authorization into SCS.
+* The tenant that this instance is to use for authentication and
+  authorization into Splunk services.
 * This instance logs into this SCS tenant with the
   'kvservice.principal.id' that you specify and the
   'kvservice.principal.token' that you supply.
@@ -7198,33 +7406,100 @@ scsTokenScriptPath = <string>
 # Search Tier Backup Configuration
 ############################################################################
 [search_tier_backup]
-* Use this stanza to configure where the Splunk platform stores backup archives
-  for search-tier data, and where it retrieves those archives from for
-  disaster recovery.
+* Use this stanza to configure the storage and Secondary deployment required
+  for the complete search-tier backup and disaster-recovery workflow.
 
 path = <path>
-* The remote storage location for search-tier backup archives.
-* Required.
-* The format for this setting is: <scheme>://<remote-location-specifier>
-  * The "scheme" identifies a supported external storage system type.
-  * The "remote-location-specifier" is an external system-specific string
-    for identifying a location inside the storage system.
-* The following external systems are supported:
-  * Object stores that support the Amazon S3 protocol. Use the scheme "s3".
-    Example: "path=s3://mybucket/search_tier_backup"
-  * A Portable Operating System Interface (POSIX) file system, including a
-    remote file system mounted over Network File System (NFS). Use the scheme
-    "file".
-    Example: "path=file:///mnt/cheap-storage/search_tier_backup"
-* Provider-specific settings, such as the 'remote.s3.*' settings later in
-  this file, configure credentials and the endpoint for the chosen scheme.
+* The S3 storage location for search-tier backup archives.
+* The Splunk platform requires this setting to accept search-tier backup
+  requests.
+* The format for this setting is s3://<bucket>/<key-prefix>, where <bucket>
+  identifies the S3 bucket and <key-prefix> identifies the prefix for archive
+  object keys.
+  Example: "path=s3://mybucket/search_tier_backup"
+* The 'remote.s3.*' settings later in this file configure credentials and the
+  S3 endpoint.
 * When generating a presigned GET URL for disaster recovery, the Splunk
   platform parses the bucket and key prefix from 'path' and prepends the key
-  prefix to the archive object key. Presigned GET URLs are supported only for
-  the "s3" scheme.
-* If 'path' has no value, the Splunk platform does not upload search-tier
-  backup archives, and cannot generate presigned GET URLs to retrieve them.
+  prefix to the archive object key.
+* If 'path' has no value, the search-tier backup endpoint rejects the request
+  during configuration validation and does not start a backup job.
+* The '/services/search/tier/backup/status/<archive-id>' endpoint continues to
+  return existing status records.
 * No default.
+
+secondary_host_port = <host>:<port>
+* The host and port of the secondary deployment's management endpoint for
+  receiving completed search-tier backup archives during disaster recovery.
+* The value must contain only a host and port. The Splunk platform connects
+  only through HTTPS. The Splunk platform does not support an HTTP fallback.
+* If this setting has no value, the search-tier backup endpoint rejects the
+  request during configuration validation and does not start a backup job.
+* The workflow requires a secondary deployment and does not support completing
+  a backup only on the primary deployment.
+* The '/services/search/tier/backup/status/<archive-id>' endpoint continues to
+  return existing status records.
+* When this setting has a value, configure 'secondary_token_name' to identify
+  a token that you store in the primary deployment's secure credential storage.
+* The primary sends that token as a Bearer authorization header when it
+  submits the restore and polls for status.
+* The backup REST endpoint does not accept the token as a request argument.
+* The backup job does not write the token to the backup status record.
+* The token's secondary identity must have the 'apps_restore' capability.
+* Each POST request to the '/services/search/tier/backup' endpoint must include
+  a 'noah_node_mapping' request argument with a non-empty JSON object.
+* In the JSON object, each key must be a node label from the source app
+  bundle, and each value must be a node label on the secondary deployment.
+* No default.
+
+secondary_token_name = <string>
+* Use this setting to name the secondary service token credential in the
+  primary deployment's `nobody/system` password storage namespace.
+* Create the credential through '/servicesNS/nobody/system/storage/passwords'.
+* Set `name` to this setting's value, `realm` to the value of
+  'secondary_token_realm', and `password` to the secondary service token.
+* When you configure an external secret storage provider, the Splunk platform
+  stores the credential there. Otherwise, the Splunk platform encrypts the
+  credential in 'passwords.conf'.
+* Configure this setting when 'secondary_host_port' has a value.
+* If 'secondary_host_port' has a value and this setting has no value, the
+  Splunk platform rejects the configuration.
+* No default.
+
+secondary_token_realm = <string>
+* The password storage realm for 'secondary_token_name'.
+* Default: search_tier_backup
+
+secondary_connect_timeout_secs = <unsigned integer>
+* The maximum time, in seconds, that the backup job waits to establish a
+  connection to the secondary restore endpoint.
+* This setting must have a value greater than zero.
+* Default: 10
+
+secondary_read_timeout_secs = <unsigned integer>
+* The maximum time, in seconds, that the backup job waits for a response from
+  the secondary restore endpoint.
+* This setting must have a value greater than zero.
+* Default: 30
+
+secondary_poll_interval_secs = <unsigned integer>
+* The number of seconds that the backup job waits between status polls and
+  retry attempts for the secondary restore.
+* This setting must have a value greater than zero and less than the value of
+  'secondary_poll_timeout_minutes' multiplied by 60.
+* Default: 10
+
+secondary_poll_timeout_minutes = <unsigned integer>
+* The maximum time, in minutes, that the backup job polls the secondary
+  before it marks the secondary restore as failed.
+* This setting must have a value greater than zero.
+* Default: 20
+
+secondary_restore_retry_limit = <unsigned integer>
+* The number of retries that the backup job allows before it marks
+  the secondary restore operation as failed.
+* A value of zero means no failures will be retried.
+* Default: 3
 
 ############################################################################
 # Remote Storage of Search Artifacts Configuration
@@ -8219,11 +8494,52 @@ persist_bucket_map_diff_base = <boolean>
   to support searches.
 * A value of "false" means the Noah indexer client resets the bucket
   manifest directory on startup.
-* This setting is dynamically reloadable and does not require a restart 
-  of the Splunk platform instance. Because persisted bucket-map recovery runs 
-  during startup, the new value affects recovery the next time the Splunk 
+* This setting is dynamically reloadable and does not require a restart
+  of the Splunk platform instance. Because persisted bucket-map recovery runs
+  during startup, the new value affects recovery the next time the Splunk
   platform instance starts.
 * Default: false
+
+bucket_map_reap_period = <unsigned integer>
+* The interval, in seconds, between bucket map reaper sweeps.
+* A value of 0 means the bucket map reaper is off. The reaper does
+  not remove cached bucket maps.
+* A value greater than 0 means the bucket map reaper runs at the
+  configured interval and removes cached bucket maps that meet all of
+  the following conditions:
+  * No search has used the bucket map for at least the time that
+    'bucket_map_reap_idle_ttl_secs' specifies.
+  * The bucket map is not the most recent bucket map, which the Noah
+    indexer client keeps as the base for incremental updates.
+* While this setting has a value of 0, cached bucket maps remain in
+  memory and on disk until the Splunk platform instance restarts.
+  'persist_bucket_map_diff_base' determines whether the Noah indexer
+  client keeps the most recent bucket map manifest across a restart.
+* This setting is dynamically reloadable and does not require a
+  restart of the Splunk platform instance.
+* When the bucket map reaper is off, it checks for a new value of this
+  setting approximately every 30 minutes.
+* When the bucket map reaper is on, it checks for a new value only at
+  the end of its current interval. A change can take as long as the
+  previous value of this setting to take effect.
+* Default: 0
+
+bucket_map_reap_idle_ttl_secs = <unsigned integer>
+* The amount of time, in seconds, that a cached bucket map must go
+  unused by a search before the bucket map reaper can remove it.
+* This setting has an effect only when 'bucket_map_reap_period' has a
+  value greater than 0.
+* This setting does not apply to the most recent bucket map, which the
+  Noah indexer client keeps as the base for incremental updates. The
+  bucket map reaper never removes that bucket map, regardless of use.
+* The bucket map reaper treats values below 3600 as 3600 and logs a
+  warning. A smaller value risks removing a bucket map before a
+  just-started search has had a chance to read it.
+* This setting is dynamically reloadable and does not require a
+  restart of the Splunk platform instance. The bucket map reaper reads
+  the current value at the start of each sweep, so a change takes
+  effect at the next sweep.
+* Default: 86400
 
 [bootstrap_diff_buckets]
 bootstrap_diff_lookback_window = <unsigned integer>
@@ -8254,6 +8570,25 @@ replication_enabled = <boolean>
   replicated to a secondary remote storage.
 * Default: false
 
+async_replication = <boolean>
+* Whether or not the indexer checks replication asynchronously for new
+  uploads of hot bucket slices.
+* This setting applies when 'replication_enabled' has a value of "true".
+* When you change this setting, the indexer continues existing asynchronous
+  checks under their original time limits.
+* The indexer polls asynchronously at intervals of 25-35 seconds and uses
+  'replication_max_wait_time_secs' to determine how long to wait.
+  * See 'replication_max_wait_time_secs' for the meaning of a value of "0".
+* A value of "true" means the indexer checks replication separately after
+  each new upload of a hot bucket slice completes.
+* A value of "false" means the upload worker waits synchronously for
+  replication after each new upload of a hot bucket slice.
+* You must reload the Splunk platform configuration for changes to this
+  setting to take effect.
+* Send an HTTP POST request to the '/services/xrdr/config/_reload' REST
+  endpoint to reload this setting without a restart.
+* Default: true
+
 replication_max_wait_time_secs = <unsigned integer>
 * Currently not supported. This setting is related to a feature that is
   still under development.
@@ -8265,15 +8600,15 @@ replication_max_wait_time_secs = <unsigned integer>
 replication_min_check_time_secs = <unsigned integer>
 * Currently not supported. This setting is related to a feature that is
   still under development.
-* Minimum interval (in seconds) that the instance waits before checking if an object has been
-  replicated after the initial replication check.
+* The minimum interval, in seconds, that the instance waits between
+  synchronous replication checks for an object after the initial check.
 * Default: 10
 
 replication_max_check_time_secs = <unsigned integer>
 * Currently not supported. This setting is related to a feature that is
   still under development.
-* Maximum interval (in seconds) that the instance waits before checking if an object has been
-  replicated after the initial replication check.
+* The maximum interval, in seconds, that the instance waits between
+  synchronous replication checks for an object after the initial check.
 * Default: 60
 
 replication_check_deletes = <bool>
@@ -8482,6 +8817,45 @@ search_job_status_include.<status_field_name> = <boolean>
 * The Splunk platform applies this setting only when the SearchJobStatus
   KV Store collection is activated.
 * Default: false
+
+[splunk_topology]
+* Settings for the Splunk Topology sidecar (splunk-topology) running 
+  on the license manager.
+
+pass4SymmKey = <string>
+* The secret that splunk-topology uses to verify the signature on each
+  fleet snapshot from agent management.
+* This value must match the 'pass4SymmKey' setting in the [splunk_topology]
+  stanza of agent_management.conf on every agent management node that sends
+  fleet snapshots to the Splunk Topology sidecar.
+* Configure this setting on the license manager. The Splunk Topology sidecar
+  accepts fleet snapshots only on the license manager.
+* An unencrypted password cannot begin with "$1$", "$7$", or "$8$".
+  Splunk software reserves these prefixes to identify encrypted passwords.
+* If you do not configure this setting, splunk-topology rejects all fleet
+  snapshots.
+* You must restart the Splunk platform for changes to this setting to take
+  effect.
+* No default.
+
+cacheRefreshInterval = <positive integer>[s|m|h]
+* The time interval at which splunk-topology rebuilds its cached view
+  of the deployment topology.
+* This cache provides the data for responses to requests to the
+  /services/stack-explainer/<version>/topology endpoint.
+  A response describes the topology as it was when splunk-topology
+  last finished rebuilding the cache.
+* Decrease this value to see topology changes sooner. Increase this value to
+  reduce the number of requests that splunk-topology sends to other
+  Splunk instances in the deployment when it rebuilds the cache.
+* You must include a unit suffix for the value to be valid.
+* The Splunk Topology sidecar does not start a new cache rebuild until 
+  the current rebuild finishes. If a rebuild takes longer than the interval 
+  set, the sidecar starts the next rebuild as soon as the current rebuild
+  finishes.
+* The minimum value is 60 seconds. If you set a shorter interval,
+  splunk-topology uses 60 seconds.
+* Default: 5m
 
 [structured_data_service]
 server.workgroup = <string>
@@ -9018,6 +9392,12 @@ checksum = <string>
   Processor file. The Splunk platform uses this checksum to verify
   package integrity during installation.
 * Default: not set
+signature = <string>
+* The base64-encoded PGP signature of the Edge Processor file
+  to be installed onto a remote host.
+* Encode the signature as a single line, base64-encoded string.
+  The signature will not work if it is not in this format.
+* Default: not set
 version = <positive integer>.<positive integer>.<positive integer>
 * The semantic version of the Edge Processor package.
 * The version must use the <major>.<minor>.<patch> format.
@@ -9075,6 +9455,19 @@ index_discovery_active = <boolean>
   and MDL promoted time series indexes does not run.
 * Default: true
 
+index_discovery_freshness_active = <boolean>
+* Whether or not the Metadata Catalog index discovery freshness pipeline
+  updates the latest event time for local indexes and MDL promoted time series
+  indexes.
+* The index discovery freshness pipeline supplements the base index discovery
+  pipeline by providing a quicker refresh of index information at a 5-minute
+  cadence.
+* A value of "true" means the index discovery freshness pipeline updates the
+  latest event time.
+* A value of "false" means the index discovery freshness pipeline does not
+  update the latest event time.
+* Default: true
+
 local_schema_daily_active = <boolean>
 * Whether or not the Metadata Catalog daily schema pipeline runs for
   local indexes.
@@ -9116,8 +9509,10 @@ mdl_schema_hourly_active = <boolean>
 * Default: false
 
 mdl_metadata_field_value_active = <boolean>
-* Whether or not the Metadata Catalog MDL-specific metadata field
-  value pipeline runs.
+* Whether or not the Metadata Catalog runs the pipeline for collecting
+  MDL-specific metadata field values.
+* The metadata field value pipeline collects source, sourcetype, host,
+  and associated data-volume metadata for MDL datasets.
 * A value of "true" means the MDL-specific metadata field value pipeline runs.
 * A value of "false" means the MDL-specific metadata field value
   pipeline does not run.
@@ -9131,12 +9526,37 @@ mdl_metadata_field_value_max_lookback_seconds = <integer>
 * Default: 86400
 
 mdl_metadata_size_time_active = <boolean>
-* Whether or not the Metadata Catalog Machine Data Lake
-  (MDL)-specific metadata size time pipeline runs.
-* A value of "true" means the MDL-specific metadata size time pipeline runs.
-* A value of "false" means the MDL-specific metadata size time
-  pipeline does not run.
+* Whether or not the Metadata Catalog runs the pipeline for collecting
+  MDL-specific metadata about event size and time.
+* The metadata size and time pipeline collects total size, event count,
+  and earliest and latest event times for MDL raw datasets.
+* A value of "true" means the MDL-specific metadata size and time pipeline runs.
+* A value of "false" means the MDL-specific metadata size and time pipeline
+  does not run.
 * Default: false
+
+federated_external_catalog_schema_active = <boolean>
+* Whether or not the Metadata Catalog runs the pipeline for collecting
+  information about event schemas in externally managed federated datasets.
+* The external catalog schema pipeline collects field names and types for
+  externally managed federated datasets.
+* A value of "true" means the external catalog schema pipeline runs for
+  federated datasets.
+* A value of "false" means the external catalog schema pipeline does not run
+  for federated datasets.
+* Default: true
+
+federated_external_catalog_schema_daily_limit = <unsigned integer>
+* The maximum number of externally managed federated datasets for which
+  the Metadata Catalog collects field names and types per day.
+* A positive value means the Metadata Catalog collects field names and types
+  for up to the number of externally managed federated datasets that you
+  specify per day.
+* A value of "0" means the Metadata Catalog collects field names and types
+  for all externally managed federated datasets without a daily limit.
+* This setting applies when 'federated_external_catalog_schema_active'
+  has a value of "true".
+* Default: 30
 
 ############################################################################
 # Heap Profiler
@@ -9157,6 +9577,15 @@ disabled = <boolean>
   selects the correct version of jemalloc.
 * Default: true
 
+include_searches = <boolean>
+* Whether or not splunkd includes search processes in heap profiling when the
+  'disabled' setting has a value of "false".
+* A value of "true" means splunkd includes search processes in heap profiling.
+* A value of "false" means splunkd profiles only its own process.
+* This setting applies only to the search head that starts the search.
+  Indexers ignore this setting.
+* Default: false
+
 period = <interval>
 * Interval at which the splunkd server writes files with the heap diagnostic
   information.
@@ -9173,6 +9602,14 @@ output_prefix = <string>
 * Splunk platform names the generated files according to the following pattern:
   <output_prefix>.<pid>.<counter>.m<counter>.heap
   * For example: /tmp/heap_data.1234.1m1.heap
+* For search processes, the Splunk platform uses the search identifier as the
+  name of a subdirectory in the parent directory of the 'output_prefix'
+  setting value.
+* The Splunk platform uses the leaf name from the 'output_prefix' setting value
+  as the heap dump filename prefix.
+* For example, an 'output_prefix' setting value of "/tmp/heap_data" and a
+  search identifier of "example_sid" produce the search-specific output prefix
+  "/tmp/example_sid/heap_data".
 * If the directory to store these files is missing, Splunk platform creates it
   if possible.
 * Default: /tmp/heap_data

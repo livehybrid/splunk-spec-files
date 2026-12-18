@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file configures the KV Store collections for a given app in Splunk.
 #

@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -533,47 +533,58 @@ srchMinScheduleInterval.<action_name> = <unsigned integer>
 * Default: No default
 
 srchFederatedProvidersAllowed = <semicolon-separated list>
-* A list of transparent mode federated providers that this role has permission
-  to search.
+* The list of transparent mode federated providers that this role has
+  permission to search.
 * This list can use wildcards ("*") to match multiple federated providers.
-* If this setting is not specified for a role, then "*" is applied by default,
-  which means that this role is allowed to send searches to all transparent
-  providers, including the local Splunk platform deployment.
-* If a user's roles are all set to 'srchFederatedProvidersAllowed =', 
-  searches are not allowed to be sent to any transparent providers, including
-  the local Splunk platform deployment. As a result, the user's searches will
-  not produce any results.
+* To maintain backward compatibility, if a role lacks an entry for
+  the 'srchFederatedProvidersDefault' setting in this file, the Splunk platform
+  permits users assigned to that role to search all transparent mode federated
+  providers.
+* If none of a user's roles include any providers, the Splunk platform does not
+  send that user's searches to any providers.
+* When you remove a provider from this list, users with that role
+  can no longer search that provider.
+* If you explicitly give this setting an empty value for a role, that
+  role does not have permission to search any providers.
+* If a user has multiple roles, the allowed provider list for that user is the
+  union of the 'srchFederatedProvidersAllowed' values across all roles.
 * Default: *
 
 srchFederatedProvidersDefault = <semicolon-separated list>
-* Lists the transparent mode federated providers over which searches by this
-  role run.
-* Supports wildcards ("*") to match multiple federated providers.
-* If a provider is not explicitly specified in the search using
-  'splunk_federated_provider', the search is sent to the default providers
-  listed in 'srchFederatedProvidersDefault'.
-* If this setting is not specified for a role, then all searches for that role
-  are sent to all default transparent providers, including the local Splunk
-  platform deployment.
-* If no default providers exist for any of a user's roles and no providers are
-  specified in the search, the search produces no results.
-* The 'srchFederatedProvidersAllowed' setting overrides
-  'srchFederatedProvidersDefault'.
-  * If a federated provider appears in 'srchFederatedProvidersDefault'
-    for a role but is not listed in 'srchFederatedProvidersAllowed' for the
-    same role, searches by users with that role are not sent to that provider,
-    even if explicitly specified in the search using
-    'splunk_federated_provider'. Therefore, ensure that all values in
-    'srchFederatedProvidersDefault' for a role are also
-    included in 'srchFederatedProvidersAllowed' for that role.
-  * If all of a user's roles have 'srchFederatedProvidersAllowed =' set,
-    searches are not sent by default to any transparent providers, including
-    the local Splunk platform deployment.
-* To select a specific provider for a given index from providers listed in
-  'srchFederatedProvidersAllowed' and override the default providers, users can
-  include 'splunk_federated_provider' in their searches.
-  * For example, the following search is sent only to the 'rsh1' provider on
-    the main index: index=main splunk_federated_provider=rsh1
+* The list of transparent mode federated providers that a search by this role
+  runs over by default. The default provider list is useful for limiting
+  searches to a subset of providers without requiring users to change their
+  Search Processing Language (SPL) searches.
+* This list can use wildcards ("*") to match multiple federated providers.
+* The 'srchFederatedProvidersAllowed' setting overrides this setting. As a
+  result, if for this role you include a federated provider in the list for
+  'srchFederatedProvidersDefault' that 'srchFederatedProvidersAllowed' does
+  not also include, the Splunk platform does not send that user's searches
+  to that provider, even if the user explicitly specifies that federated
+  provider in the search.
+  * Therefore, as a best practice, ensure that all values of
+    'srchFederatedProvidersDefault' for a role are also present in
+    'srchFederatedProvidersAllowed' for that same role.
+* If this setting is not present for a role, the Splunk platform uses the
+  default transparent mode federated providers for that role and sends
+  the user's searches to all providers. This preserves backward compatibility.
+* If you explicitly give this setting an empty value for a role
+  (for example, 'srchFederatedProvidersDefault = '), the Splunk platform does
+  not send that role's searches to any providers by default.
+* When you remove a provider from this default list, users with that
+  role can no longer search that provider by default. However, if the
+  'srchFederatedProvidersAllowed' list includes that provider, a user
+  with that role can still explicitly specify in their searches that
+  transparent mode federated provider for relevant indexes.
+* To select a specific provider for a given index from the providers in
+  'srchFederatedProvidersAllowed', users can include the
+  'splunk_federated_provider' predicate in their searches.
+  * For example, the following search runs only against the 'rsh1' provider
+    for the main index:
+    index=main splunk_federated_provider=rsh1
+* If a user has multiple roles, the effective default provider list is the
+  union of the 'srchFederatedProvidersDefault' values across all of the
+  user's roles.
 * Default: *
 
 srchIndexesDefault = <semicolon-separated list>
@@ -772,7 +783,7 @@ ephemeralExpiration = <relative-time-modifier>
   high-privileged roles such as "power" or "admin".
 
 [capability::edit_email_preprocess_results]
-* Lets a user set or change the search string that processes a saved search’s
+* Lets a user set or change the search string that processes a saved search’s 
   results before an email alert sends those results.
 * Assign this capability only to the 'admin' role.
 
@@ -801,6 +812,17 @@ ephemeralExpiration = <relative-time-modifier>
 * Lets a user access all token auth settings in the system, such as turning the
   the feature on/off and system-wide expiration.
 * Splunk checks this capability when accessing manager pages and objects.
+
+[capability::edit_cloudconnect_settings]
+* Lets a user view and configure Cloud Connect settings through the
+  /services/authorization/cloudconnect/configure endpoint.
+* The Splunk platform uses this capability to scope configuration requests from
+  the Cloud Connect app.
+
+[capability::edit_restmap]
+* Lets a user modify behavior of the REST API including endpoint paths,
+  access controls, and authentication requirements.
+* See restmap.conf for more information.
 
 [capability::change_authentication]
 * Lets a user change authentication settings through the authentication endpoints.
@@ -908,6 +930,10 @@ ephemeralExpiration = <relative-time-modifier>
 [capability::edit_ingest_rulesets]
 * Lets a user add, edit, and delete ingest action rule sets
   through the data/ingest/rulesets endpoint.
+
+[capability::capture_ingest_events]
+* Lets a user capture a limited sample of recent ingest-time events through
+  the 'data/ingest/event-capture' endpoint for authoring ingest action rulesets.
 
 [capability::edit_input_defaults]
 * Lets a user change the default hostname for input data through the server
@@ -1100,6 +1126,10 @@ ephemeralExpiration = <relative-time-modifier>
 [capability::delete_saml_user]
 * Lets a user delete user accounts that were created through SAML authentication.
 
+[capability::delete_cisco_user]
+* Lets a user delete user accounts that the Splunk platform creates when users
+  log in through Cisco Identity.
+
 [capability::delete_spa_user]
 * Lets a user delete Secure Production Access (SPA) user accounts that OpenID
   Connect (OIDC) creates.
@@ -1143,7 +1173,8 @@ ephemeralExpiration = <relative-time-modifier>
 
 [capability::input_file]
 * Lets a user add a file as an input through the inputcsv command (except for
-  dispatch=t mode) and the inputlookup command.
+  dispatch=t mode).
+* This capability does not apply to the inputlookup command.
 * The inputcsv command can additionally require the 'input_csv_file'
   capability.
 
@@ -1580,6 +1611,11 @@ ephemeralExpiration = <relative-time-modifier>
 [capability::list_internal_oauth_clients]
 * Lets a user list existing OAuth internal clients.
 
+[capability::invoke_localhost_authentication]
+* Lets the Splunk platform authenticate to a local sidecar process by using an
+  internal OAuth 2.0 bearer token that the sidecar verifies through the
+  'current-context' REST endpoint.
+
 [capability::edit_authentication_node]
 * Lets a user create, update, and delete authentication_node configuration
   settings through REST API endpoints.
@@ -1692,6 +1728,40 @@ Recovery) configurations and endpoints.
 [capability::cisco_tenant_admin]
 * Grants the user tenant admin permissions in Cisco Unified Identity (CUI).
 
+[capability::share_datasets_external]
+* Lets a user share datasets externally through the Machine Data Lake
+  Delta Sharing protocol.
+* The user must hold a role with this capability to generate Delta
+  Sharing profile tokens, view active shares, and revoke dataset shares.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::list_datasets]
+* Lets a user list available datasets.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::promote_datasets_static]
+* Lets a user promote static datasets from the Machine Data Lake to improve
+  search performance.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::promote_datasets_streaming]
+* Lets a user promote streaming datasets from the Machine Data Lake to improve
+  search performance.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::list_promotions]
+* Lets a user list dataset promotion requests in the Machine Data Lake.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::edit_promotions]
+* Lets a user create and modify dataset promotion requests in the Machine
+  Data Lake.
+* Currently, only Splunk Cloud Platform supports this capability.
+
+[capability::approve_promotions]
+* Lets a user approve dataset promotion requests from the Machine Data Lake.
+* Currently, only Splunk Cloud Platform supports this capability.
+
 [capability::list_topology]
 * Lets a user read and list Splunk topology endpoints,
   which are API paths that provide information about
@@ -1701,11 +1771,31 @@ Recovery) configurations and endpoints.
 * Lets a user read and list the Splunk topology endpoints,
   which are API paths that provide information about
   data and infrastructure relationships.
-* Users with this capability receive a filtered response from the following
-  endpoints: /services/stack-explainer/v1/topology,
-  /services/stack-explainer/v1/node-identity,
-  and /services/stack-explainer/v1/trusted-connections. This response
-  excludes Splunk Platform infrastructure components.
+* Users with this capability receive filtered responses from the following
+  endpoints: /services/stack-explainer/<version>/topology,
+  /services/stack-explainer/<version>/node-identity,
+  and /services/stack-explainer/<version>/trusted-connections. These responses
+  exclude Splunk platform infrastructure components.
+
+[capability::archive_restore_read]
+* Lets a user view Dynamic Data Active Archive restore information, such as the
+  estimated size and available time range before starting a restore, the total
+  archive usage, and the history of restore requests on the deployment.
+* This capability does not let a user start or clear a restore.
+* The 'indexes_edit' capability also grants this access.
+
+[capability::archive_restore_manage]
+* Lets a user start and clear Dynamic Data Active Archive restores, in addition
+  to the access that the 'archive_restore_read' capability grants.
+* The Splunk platform sets the restore size limit. To view the limit, open
+  the License Usage page for Dynamic Data Active Archive in the Cloud
+  Monitoring Console.
+* The 'indexes_edit' capability also grants this access.
+
+[capability::archive_restore_force]
+* For Splunk Support only.
+* This capability lets a user start a Dynamic Data Active Archive
+  restore that exceeds the restore size limit.
 
 
 ############################################################################

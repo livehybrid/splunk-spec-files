@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -657,6 +657,113 @@ s2sHeartbeatTimeout = <integer>
   a heartbeat for 's2sHeartbeatTimeout' seconds.
 * Default: 600 (10 minutes)
 
+s2sAuthMode = [disabled|audit|auto|strict]
+* Controls whether the receiver performs the Splunk-to-Splunk (S2S)
+  authentication handshake with connecting forwarders for all splunktcp ports.
+* Applies only to cooked (splunktcp) ports. Raw (tcp) ports do not negotiate
+  the capabilities that the handshake requires.
+* The handshake confirms that both peers derive the same session key from
+  the same handshake messages.
+* When Transport Layer Security (TLS) is active for the splunktcp port, the
+  handshake uses Request for Comments (RFC) 5705 TLS exporter material as
+  the input keying material (IKM) for HKDF, a key derivation function based
+  on Hash-based Message Authentication Code (HMAC). That binding makes the
+  derived key difficult for a peer that lacks the TLS session to forge.
+* When TLS is not active for the port, the handshake has no secret input and
+  all of its inputs are public. In that case the handshake confirms that both
+  peers followed the same exchange, but it does not authenticate either peer.
+* Use TLS for the splunktcp port to bind the handshake to the TLS session.
+  Any peer that completes the TLS handshake takes part in that session and can
+  derive a valid proof, so TLS alone does not establish which forwarder is
+  connecting.
+* The handshake does not authenticate peer identity or prove software
+  authenticity.
+* To authenticate the identity of a forwarder, the receiver must validate the
+  TLS certificate for that forwarder. Set the 'requireClientCert' setting in
+  the [splunktcp-ssl:<port>] stanza. For a description of that setting, see
+  the [SSL] stanza.
+* The receiver checks any 'token' setting in the
+  [splunktcptoken://<token name>] stanza separately.
+* A value of "disabled" means the receiver does not advertise or perform
+  the handshake and does not report a handshake outcome.
+* A value of "audit" means the receiver performs the handshake and logs the
+  outcome, but accepts the connection either way.
+* A value of "auto" means the receiver requires the handshake to succeed for
+  forwarders that advertise support for it, and accepts forwarders that do
+  not advertise support for it.
+* For forwarders that advertise handshake support, "auto" has the same effect
+  as "strict": if the handshake fails, the receiver closes the connection.
+* Unlike "strict", "auto" accepts forwarders that do not advertise handshake
+  support.
+* A value of "strict" means the receiver requires a successful handshake from
+  every forwarder. It closes connections from S2S peers that do not support
+  or complete the handshake and rejects event data that arrives before the
+  receiver accepts the handshake.
+* When the receiver performs the handshake, it reports acceptance after it
+  verifies the proof from the forwarder.
+* If the receiver cannot complete the handshake, it reports rejection and
+  includes a reason. Verifying the proof is one of several steps that can fail;
+  protocol-version or authentication-epoch negotiation, key derivation, and
+  challenge handling can fail too.
+* The forwarder withholds event data until the receiver reports an outcome
+  or the handshake times out.
+* Use "strict" only if all forwarders that connect to this port support the
+  handshake.
+* Because "strict" stops ingestion from S2S peers that do not support the
+  handshake, use "auto" if any such peers send data to this port.
+* If a per-port 's2sAuthMode' setting is not one of the listed values, the
+  receiver logs an error and uses the value of 's2sAuthMode' from the global
+  [splunktcp] stanza.
+* If the global 's2sAuthMode' setting is not one of the listed values, the
+  receiver logs an error and uses the default value.
+* You must reload the Splunk platform configuration for changes to this
+  setting to take effect.
+* The new mode applies to new connections. By default a reload also closes
+  existing connections, and forwarders reconnect using the new mode.
+* To leave existing connections open across a reload, call the
+  data/inputs/tcp/ssl/_reload REST endpoint with
+  'requireServerRestart=true&terminateConnections=false'. Those connections keep
+  the mode that was in effect when the receiver accepted them, until a peer
+  recycles them.
+* Include 'requireServerRestart=true' whenever you change this setting in the
+  global [splunktcp] stanza. The reload otherwise looks for changes only in the
+  per-port stanzas and makes none.
+* If the receiver never reports an outcome, the forwarder waits until its own
+  's2sAuthHandshakeTimeout', as set in either the forwarder's [tcpout] stanza
+  or, if it uses one, a [tcpout:<target_group>] stanza in the outputs.conf
+  configuration file, expires.
+* In "audit" mode, the receiver keeps the connection and continues accepting
+  data after it rejects the handshake. A forwarder whose 's2sAuthMode' setting
+  is either "auto" or "strict" still closes the connection.
+* Default: audit
+
+s2sAuthHandshakeTimeout = <integer>
+* The time, in seconds, that the receiver waits for the Splunk-to-Splunk (S2S)
+  authentication handshake to complete.
+* In the "auto" and "audit" modes for 's2sAuthMode', the timer starts after
+  the forwarder advertises handshake support.
+* In the "strict" mode for 's2sAuthMode', the timer starts when capability
+  negotiation completes, regardless of whether the forwarder advertises
+  handshake support.
+* The timer covers the opening handshake message and the response to the
+  random challenge from the receiver.
+* The challenge is a random value that binds the response to the current
+  handshake.
+* In the "auto" and "strict" modes, the receiver closes the connection when
+  the timeout expires.
+* In the "audit" mode, the receiver logs the timeout and continues accepting
+  data.
+* In the "disabled" mode, the receiver does not start the timer.
+* Must be a positive integer without a unit suffix.
+* If a per-port 's2sAuthHandshakeTimeout' setting has no value, has a value
+  that is 0 or less, or has a value that is not a plain integer, the receiver
+  uses the value of 's2sAuthHandshakeTimeout' from the global [splunktcp]
+  stanza.
+* If the global 's2sAuthHandshakeTimeout' setting has no value, has a value
+  that is 0 or less, or has a value that is not a plain integer, the receiver
+  uses the default value.
+* Default: 30
+
 inputShutdownTimeout = <integer>
 * The amount of time, in seconds, that a receiver waits before shutting down
   inbound TCP connections after it receives a signal to shut down.
@@ -821,6 +928,14 @@ s2sHeartbeatTimeout = <integer>
 * This overrides the default value specified at the global [splunktcp] stanza.
 * Default: 600 (10 minutes)
 
+s2sAuthMode = [disabled|audit|auto|strict]
+* See the description for this setting in the [splunktcp] stanza.
+* This overrides the default value specified at the global [splunktcp] stanza.
+
+s2sAuthHandshakeTimeout = <integer>
+* See the description for this setting in the [splunktcp] stanza.
+* This overrides the default value specified at the global [splunktcp] stanza.
+
 queueSize = <integer>[KB|MB|GB]
 * The maximum size of the in-memory input queue.
 * See the description of 'queueSize' under the [tcp://] stanza
@@ -855,6 +970,8 @@ persistentQueueSize = <integer>[KB|MB|GB|TB]
 negotiateProtocolLevel = <unsigned integer>
 negotiateNewProtocol = <boolean>
 concurrentChannelLimit = <unsigned integer>
+s2sAuthMode = [disabled|audit|auto|strict]
+s2sAuthHandshakeTimeout = <integer>
 
 # Access control settings.
 [splunktcptoken://<token name>]
@@ -902,6 +1019,12 @@ enableS2SHeartbeat = <boolean>
 
 s2sHeartbeatTimeout = <seconds>
 * See the description for this setting in the [splunktcp:<port>] stanza.
+
+s2sAuthMode = [disabled|audit|auto|strict]
+* See the description for this setting in the [splunktcp] stanza.
+
+s2sAuthHandshakeTimeout = <integer>
+* See the description for this setting in the [splunktcp] stanza.
 
 listenOnIPv6 = [no|yes|only]
 * Select whether this receiver listens on IPv4, IPv6, or both protocols.

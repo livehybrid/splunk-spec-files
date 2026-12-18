@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible settings and values for configuring
 # authentication via authentication.conf.
@@ -32,46 +32,6 @@ authType = [Splunk|LDAP|Scripted|SAML|ProxySSO]
 * Supported values: Splunk, LDAP, Scripted, SAML, ProxySSO.
 * Default: Splunk
 
-
-authVersion  = <string>
-* The version of the authentication.conf format.
-* Supported values are "v1" and "v2"
-* You must configure this setting if you want the instance to be able
-  to authenticate using multiple identity providers (IdPs).
-* To enable multiple-IdP authentication, set to "v2".
-* No default.
-
-authDomains  = <comma-separated list>
-* A list of authentication system domain configurations.
-* The auth system uses these domains to authenticate into more than one IdP.
-* You must configure a [domain] stanza with the appropriate settings and values
-  for each value that you specify here.
-* Valid only when 'authVersion' is set to "v2"
-* Required.
-* No default.
-
-disabledDomains  = <comma-separated list>
-* A comma-separated list of disabled domains.
-* Disabled domains are not used for authentication.
-* Use this setting to list domains that are currently not active but whose
-  configuration you want to preserve for later use.
-* Valid only when 'authVersion' is set to "v2"
-* This setting is optional.
-* No default.
-
-defaultDomain  = <string>
-* Default domain from the list of domains that you specified in 'authDomains'
-* Valid only when 'authVersion' is set to "v2"
-* When you specify a single domain for authentication, also set this value with
-  the name of the domain.
-* When you specify multiple domains for authentication, identify a default
-  domain and set this value.
-* Splunk platform uses default domain for authentication when either a single
-  domain is set or multiple domains are set and username does not match
-  any regex entry in domain pinning map.
-* Required.
-* No default.
-
 authSettings = <authSettings-key>,<authSettings-key>,...
 * Key to look up the specific configurations of chosen authentication
   system.
@@ -86,9 +46,13 @@ authSettings = <authSettings-key>,<authSettings-key>,...
 * For scripted authentication, <authSettings-key> should be a single
   stanza name.
 
-passwordHashAlgorithm = [SHA512-crypt|SHA256-crypt|SHA512-crypt-<num_rounds>|SHA256-crypt-<num_rounds>|MD5-crypt]
+passwordHashAlgorithm = [PBKDF2-HMAC-SHA256|SHA512-crypt|SHA256-crypt|SHA512-crypt-<num_rounds>|SHA256-crypt-<num_rounds>|MD5-crypt]
 * This controls how hashed passwords are stored in the
   $SPLUNK_HOME/etc/passwd file for the default "Splunk" authType.
+* "PBKDF2-HMAC-SHA256" is Password-Based Key Derivation Function 2 (PBKDF2)
+  using Hash-based Message Authentication Code (HMAC) with the 256-bit Secure
+  Hash Algorithm (SHA-256). Repeated processing makes brute-force attacks more
+  expensive.
 * "MD5-crypt" is an algorithm originally developed for FreeBSD in the early
   1990s, which became a widely used standard among UNIX machines. Splunk
   Enterprise also used it through the 5.0.x releases. "MD5-crypt" runs the
@@ -105,9 +69,18 @@ passwordHashAlgorithm = [SHA512-crypt|SHA256-crypt|SHA512-crypt-<num_rounds>|SHA
   If you specify a very large number of rounds (i.e. more than 20x the
   default value of 5000), splunkd might become unresponsive and connections to
   splunkd (from Splunk Web or CLI) time out.
-* This setting only affects new password settings (either when a user is
-  added or a user's password is changed).  Existing passwords work but retain their
-  previous hashing algorithm.
+* When you add a local user or change a local user's password, the Splunk
+  platform hashes the password using this algorithm. Changing this setting
+  does not rehash existing passwords.
+* When a login request names a nonexistent local user and supplies a nonempty
+  password of 256 bytes or fewer, the Splunk platform hashes the submitted
+  password using this algorithm and discards the result.
+* The Splunk platform might reject logins at different speeds for existing
+  local accounts whose password hashes use other algorithms or work factors,
+  or when those accounts are locked. An attacker might use repeated attempts
+  to infer whether a local account exists. To reduce this timing signal,
+  configure 'constantLoginTime' and test the value under expected load. A
+  minimum wait cannot mask password verification that takes longer.
 * Default: SHA512-crypt
 
 allowSamlUserDeletion = <boolean>
@@ -121,7 +94,6 @@ allowSamlUserDeletion = <boolean>
   provided you have the 'edit_user' and 'delete_saml_user' Splunk capabilities.
 * A value of "false" means the Splunk platform cannot delete SAML users.
 * Default: true
-
 
 defaultRoleIfMissing = <splunk role>
 * Applicable for LDAP authType. If the LDAP server does not return any groups, or if
@@ -150,53 +122,6 @@ scimSupportedDomains = <comma-separated list>
 * Do not modify this setting.
 * Default: *.okta.com, *.oktapreview.com, *.okta-emea.com
 
-splunkOAuthAuthorizationServer = <boolean>
-* Whether or not the Splunk platform turns on its OpenID
-  Connect (OIDC)/OAuth2 authorization server.
-* When the server is on, it exposes Open Authorization (OAuth)/OIDC endpoints
-  including authorization code flow, token exchange, discovery, and JSON Web
-  Key Sets (JWKS) for use by external OAuth clients and Splunk-managed
-  integrations.
-* Authorization code flow is the standard OAuth mechanism that lets a client
-  application obtain tokens on behalf of a user after the user logs in.
-* Discovery and JWKS endpoints let clients retrieve server metadata and
-  public keys for token validation.
-* Certain Splunk Cloud Platform service configurations might automatically
-  turn on this capability based on your deployment, even when this setting
-  has no value.
-* This is an advanced setting. Do not modify it unless Splunk
-  Support directs you to do so.
-* A value of "true" means external OAuth clients and Splunk-managed
-  integrations can use this instance as an authorization server to obtain
-  tokens. The Splunk platform also turns on the Splunk Identity Service (SIS)
-  runtime. It uses default values of "true" for the
-  'automaticTrustBootstrap' and 'sisOidcClientFlow' settings unless those
-  settings have explicit values in the '[sis:settings]' stanza.
-* A value of "false" means this instance does not issue tokens as an
-  authorization server. External OAuth clients cannot authenticate through
-  this instance.
-* Default: false
-
-[domainPinningMap]
-* The mapping of username regular expressions (regexes) to a domain name from
-  the list of 'authDomains'.
-* Follow this stanza name with several Domain-to-Regex(es) mappings as defined
-  in the following setting/value pattern.
-* Valid only when 'authVersion' is set to "v2"
-* This setting is optional.
-
-<domain name> = <semicolon separated list>
-* A semicolon-separated list of username regexes to map to an authentication domain.
-* List several of these setting/value pairs to map multiple authentication domains to
-  username regexes.
-* The authentication system matches the login username with the username regex in
-  the mapping to determine which authentication domain to use.
-* The domain in this mapping must be present in the list of 'authDomains'.
-* Example: splunk_saml_domain = .*@splunk.com
-* This setting is optional.
-* No default.
-
-
 #####################
 # LDAP settings
 #####################
@@ -209,12 +134,6 @@ splunkOAuthAuthorizationServer = <boolean>
 * The <authSettings-key> must be one of the values listed in the
   authSettings setting, which must be specified in the previous [authentication]
   stanza.
-* The Splunk platform supports LDAP authentication through the 'authSettings'
-  list in the [authentication] stanza.
-* The Splunk platform does not load LDAP domain stanzas from 'authDomains'.
-* Before you upgrade, set 'authType' to "LDAP" in the [authentication] stanza
-  and list each LDAP strategy stanza in 'authSettings'.
-* The Splunk platform does not migrate LDAP domain configuration automatically.
 * No default.
 
 host = <string>
@@ -517,17 +436,6 @@ ldap_negative_cache_timeout = <nonnegative decimal>
 
 [<authSettings-key>]
 * Follow this stanza name with the following setting/value pairs:
-* When 'authVersion' is set to "v2", '<authSettings-key>' is a domain name
-  from the list of 'authDomains'.
-* This setting is required to enable Scripted authentication scheme when
-  'authVersion' is set to "v2".
-
-authType = Scripted
-* Specifies that the settings pertain to the Scripted authentication scheme.
-* Valid only when 'authVersion' is set to "v2"
-* Required.
-* No default.
-
 python.version = {default|python|python2|python3|python3.7|python3.9|latest}
 * DEPRECATED. Use 'python.required' instead to specify which Python versions the
   script supports.
@@ -612,21 +520,6 @@ getUsersTTL = <time range string>
 
 [splunk_auth]
 * Settings for Splunk's internal authentication system.
-
-authType = Splunk
-* Specifies that these settings pertain to the native Splunk platform authentication scheme.
-* Valid only when 'authVersion' is set to "v2"
-* This setting is optional.
-* Default: Splunk
-
-passwordHashAlgorithm = [SHA512-crypt|SHA256-crypt|SHA512-crypt-<num_rounds>|SHA256-crypt-<num_rounds>|MD5-crypt]
-* This controls how the Splunk platform stores hashed passwords in the password file for
-  the "Splunk" 'authType'.
-* Valid only when 'authVersion' is set to "v2"
-* See the 'passwordHashAlgorithm' setting in the [authentication] stanza for
-  additional information.
-* This setting is optional.
-* Default: SHA512-crypt
 
 minPasswordLength = <positive integer>
 * Specifies the minimum permitted password length in characters when
@@ -811,16 +704,6 @@ scsSyncUserDeletes = <boolean>
 * Follow this stanza name with the following setting/value pairs.
 * The <authSettings-key> must be one of the values listed in the
 * authSettings setting, specified above in the [authentication] stanza.
-* When 'authVersion' is set to "v2", '<saml-authSettings-key>' is a domain name
-  from the list of 'authDomains'.
-* This setting is required to enable SAML authentication scheme when
-  'authVersion' is set to "v2".
-* No default.
-
-authType = SAML
-* Specifies that the settings pertain to the SAML authentication scheme.
-* Valid only when 'authVersion' is set to "v2"
-* Required.
 * No default.
 
 fqdn = <string>
@@ -1083,6 +966,19 @@ preserveNegativeCache = <boolean>
 * This setting is optional.
 * Default: true
 
+saml_user_role_map_scoped_reload = <boolean>
+* Whether or not the SAML user-role-map reload endpoint uses a stanza-level
+  reload when splunkd uses SAML authentication.
+* This setting applies to automatic and direct requests to the endpoint.
+* Splunkd reads the current configuration cache for each request.
+  You do not need to restart splunkd if you change this setting value.
+* This setting is independent of
+  'server.conf:[general]/conf_cache_rebuild_stanzas_optimization'.
+* A value of "true" means splunkd reloads the SAML user-to-role map.
+* A value of "false" means splunkd performs the authentication provider
+  reload that '/authentication/providers/services/_reload' performs.
+* Default: true
+
 scriptPath = <string>
 * The name of the authentication extension script to run.
 * The auth system expects the script to be in Python version 3, and looks for
@@ -1184,14 +1080,41 @@ useAuthExtForTokenAuthOnly = <boolean>
 getUserInfoCacheRefresh = <boolean>
 * Whether or not the Splunk platform refreshes cached SAML user information
   before the cached entry expires.
+* This setting applies only to search head clusters that do all of the
+  following:
+  * Use a SAML authentication extension with the 'getUserInfo' script function.
+  * Cache SAML user information in the authentication.conf file.
+* The Splunk platform ignores this setting if the instance does not
+  meet these requirements.
+* See 'cacheSAMLUserInfotoDisk' for persistent-cache configuration, including
+  automatic caching when 'useAuthExtForTokenAuthOnly' has a value of "true".
 * A value of "true" means the Splunk platform refreshes eligible cached SAML
   user information with the 'getUserInfo' script function in background
   workers.
 * A value of "false" means the Splunk platform does not refresh cached SAML
   user information before the cached entry expires.
-* The Splunk platform ignores this setting when the 'getUserInfo' script
-  function is unavailable.
 * Changes to this setting require an authentication reload to take effect.
+* This setting is optional.
+* Default: false
+
+getUserInfoCacheRefreshClusterScaling = <boolean>
+* Whether or not search head cluster members distribute SAML user information
+  cache refresh work across the cluster.
+* A value of "true" means search head cluster members distribute refresh work
+  across the cluster.
+* A value of "false" means only the search head cluster captain schedules
+  refresh work.
+* This setting applies only to search head clusters that do all of the
+  following:
+  * Use a SAML authentication extension with the 'getUserInfo' script function.
+  * Cache SAML user information in the authentication.conf file.
+* The Splunk platform ignores this setting if the instance does not
+  meet these requirements.
+* See 'cacheSAMLUserInfotoDisk' for persistent-cache configuration, including
+  automatic caching when 'useAuthExtForTokenAuthOnly' has a value of "true".
+* The Splunk platform ignores this setting when 'getUserInfoCacheRefresh' has
+  a value of "false".
+* This setting takes effect only after an authentication reload.
 * This setting is optional.
 * Default: false
 
@@ -1202,20 +1125,20 @@ getUserInfoCacheRefreshWorkerCount = <positive integer>
 * The Splunk platform ignores this setting when 'getUserInfoCacheRefresh' has
   a value of "false".
 * Minimum value: 1
-* Maximum value: 10
+* Maximum value: 30
 * Changes to this setting require an authentication reload to take effect.
 * This setting is optional.
-* Default: 3
+* Default: 10
 
 getUserInfoCacheRefreshDrainInterval = <timespan>
 * How often the Splunk platform submits queued SAML user information cache
   refresh requests to background workers.
 * The Splunk platform ignores this setting when 'getUserInfoCacheRefresh' has
   a value of "false".
-* Minimum value: 5s
+* Minimum value: 1s
 * Changes to this setting require an authentication reload to take effect.
 * This setting is optional.
-* Default: 5s
+* Default: 3s
 
 getUserInfoCacheRefreshLeadTime = <timespan>
 * How long before the cached SAML user information expires the Splunk platform
@@ -1689,6 +1612,34 @@ mail = <string>
 * Follow this stanza name with one or more role-to-group mappings as defined
   later in this section.
 
+rolesClaim = <string>
+* The name of the claim that carries the group or role values that the
+  Splunk platform maps to Splunk roles, whether that claim comes from the
+  OIDC ID token or from Splunk Identity Service (SIS)-backed just-in-time
+  (JIT) user provisioning. 
+* The Splunk platform caches user claims after a successful SIS OIDC login.
+  See 'oidcJitProvision' in the '[sis:settings]' stanza of this file for
+  fetching user claims when the user is absent from the local cache.
+* When this setting has an empty value, the Splunk platform uses the default
+  value, "groups". When the configured or defaulted claim is absent from the
+  ID token or the SIS-backed provisioning payload, the Splunk platform
+  treats the user as having no groups, the same as if the IdP returned
+  no groups. See 'enableAutoMappedRoles' and 'defaultRoleIfMissing'
+  to understand how the Splunk platform handles the no-groups case.
+* To reach a claim that is nested inside one or more parent objects,
+  specify a comma-separated path of claim names, from the outermost object
+  inward to the claim itself. For example, the value "custom_claims, groups" 
+  reaches the "groups" claim in a token shaped like
+  '{"custom_claims": {"groups": [...]}}'.
+* If a '[roleMap_OIDC_<idpLabel>]' stanza exists for the IdP identified in
+  the token, the Splunk platform does not use this global value for that IdP,
+  even when the per-IdP stanza does not itself set 'rolesClaim'. The platform
+  uses the per-IdP default value ("groups") instead. See the
+  'rolesClaim' setting of the '[roleMap_OIDC_<idpLabel>]' stanza for
+  details.
+* This setting is optional.
+* Default: groups
+
 [roleMap_OIDC_<idpLabel>]
 * Per-IdP (Identity Provider) variant of the '[roleMap_OIDC]' stanza.
 * When this stanza exists, the Splunk platform uses it exclusively for the IdP
@@ -1700,6 +1651,44 @@ mail = <string>
   mapping and does not use '[roleMap_OIDC]' as a fallback.
 * The Splunk platform matches '<idpLabel>' case-insensitively against the
   'idp_label' value that it receives in the OIDC token.
+* If a single '<idpLabel>' connection fronts multiple upstream identity
+  providers that are distinguishable by the 'upstream_idp' claim in the OIDC
+  token, see '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]' for a more specific
+  variant of this stanza.
+
+rolesClaim = <string>
+* The per-IdP override for the 'rolesClaim' setting in the '[roleMap_OIDC]'
+  stanza. See that setting for details.
+* When this stanza exists but does not set 'rolesClaim', the Splunk platform
+  uses the default value for this IdP and does not fall back to the value
+  for 'rolesClaim' that you configured in '[roleMap_OIDC]'.
+* This setting is optional.
+* Default: groups
+
+[roleMap_OIDC_<idpLabel>/<upstreamIdp>]
+* Most OIDC deployments have exactly one identity provider behind each
+  '<idpLabel>' and never need this stanza. Use it only when a broker or
+  customer identity and access management (CIAM) tenant federates multiple
+  upstream identity providers under a single '<idpLabel>', and those upstream
+  providers are distinguishable by the 'upstream_idp' claim that the Splunk
+  platform receives in the OIDC token (for example, one OIDC connection that
+  fronts two customer tenants, each with its own issuer URL).
+* Note: the '/' in the stanza name is a literal separator within the
+  stanza name, not a file path.
+* This stanza supports the same settings and fallback behavior as
+  '[roleMap_OIDC_<idpLabel>]'. The Splunk platform resolves these
+  independently for each '<idpLabel>'/'<upstreamIdp>' combination. See
+  that stanza for details on each setting.
+* The Splunk platform matches '<upstreamIdp>' case-insensitively against the
+  'upstream_idp' value that it receives in the OIDC token, using an exact
+  string comparison after trimming leading and trailing whitespace. The
+  Splunk platform does not normalize URL formatting, so a difference such as
+  a trailing slash on an issuer URL causes a mismatch; configure
+  '<upstreamIdp>' with the exact 'upstream_idp' value that SIS provides for
+  that identity provider.
+* When no '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]' stanza matches the
+  token's IdP label and 'upstream_idp' claim, the Splunk platform falls back
+  to '[roleMap_OIDC_<idpLabel>]', and from there to '[roleMap_OIDC]'.
 
 <Splunk RoleName> = <OIDC group string>
 * Maps a Splunk role from the authorize.conf configuration file to one or more
@@ -1708,6 +1697,11 @@ mail = <string>
 * Do not include spaces around the semicolons in the group list.
 * Optionally list several of these setting/value pairs to map multiple Splunk
   roles to OIDC groups.
+* Do not name a Splunk role 'rolesClaim', 'enableAutoMappedRoles',
+  'excludedAutoMappedRoles', 'defaultRoleIfMissing', or 'excludedUsers'. The
+  Splunk platform treats those names as reserved settings in this stanza, so
+  the Splunk platform drops a role mapping that uses one of them as its role
+  name.
 * No default.
 
 enableAutoMappedRoles = <boolean>
@@ -1718,6 +1712,11 @@ enableAutoMappedRoles = <boolean>
   'excludedAutoMappedRoles'.
 * A value of "false" means the Splunk platform only grants roles that are
   explicitly mapped in this stanza.
+* The Splunk platform reads this setting only from the '[roleMap_OIDC]',
+  '[roleMap_OIDC_<idpLabel>]', or '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]'
+  stanza that applies to the token. When that stanza omits this setting, the
+  Splunk platform does not auto-map roles and does not use the value from a
+  more general stanza.
 * This setting is optional.
 * Default: false
 
@@ -1726,22 +1725,56 @@ excludedAutoMappedRoles = <comma-separated list>
   auto-mapping, regardless of the OIDC group name.
 * This setting only applies when 'enableAutoMappedRoles' has a value of
   "true".
+* When you omit this setting from the stanza, the Splunk platform excludes
+  'admin' and 'power' from auto-mapping.
+* A value of "" means the Splunk platform excludes no roles from
+  auto-mapping, for example 'excludedAutoMappedRoles = '. The Splunk
+  platform can then auto-map 'admin' and 'power' too.
+* The Splunk platform reads this setting only from the '[roleMap_OIDC]',
+  '[roleMap_OIDC_<idpLabel>]', or '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]'
+  stanza that applies to the token. When that stanza omits this setting, the
+  Splunk platform excludes 'admin' and 'power' from auto-mapping and does not
+  use the value from a more general stanza.
 * This setting is optional.
 * Default: admin,power
 
 defaultRoleIfMissing = <string>
 * When the IdP does not return any groups in the OIDC token, the Splunk
   platform grants the role that you specify with this setting.
-* When you configure this setting in a '[roleMap_OIDC_<idpLabel>]' stanza, it
-  applies exclusively to that IdP and does not fall back to the
-  'defaultRoleIfMissing' value that you configure in the
-  '[roleMap_OIDC]' stanza.
+* You can configure this setting at the '[roleMap_OIDC]',
+  '[roleMap_OIDC_<idpLabel>]', or '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]'
+  stanza level. Whichever of these stanzas applies to the token, as
+  described in the fallback rule for that stanza, is the only one whose
+  'defaultRoleIfMissing' value the Splunk platform uses; it does not
+  combine or fall back to the value from a more general stanza.
 * The Splunk platform ignores this setting and grants no default role when:
   * You omit it from the stanza or set it to an empty string.
   * You configure it with a role name that the Splunk platform cannot grant,
     for example, because the role does not exist or is not assignable.
     Splunkd logs an error in this case.
   * The 'enableAutoMappedRoles' has a value of "false" or is empty.
+* This setting is optional.
+* No default.
+
+excludedUsers = <comma-separated list>
+* The list of user names to exclude from OIDC authentication.
+  The Splunk platform never provisions or authenticates an excluded user
+  through OIDC.
+* You can configure this setting at the '[roleMap_OIDC]',
+  '[roleMap_OIDC_<idpLabel>]', or '[roleMap_OIDC_<idpLabel>/<upstreamIdp>]'
+  stanza level. Whichever of these stanzas applies to the token, as
+  described in the fallback rule for that stanza, is the only one whose
+  'excludedUsers' value the Splunk platform uses; it does not combine or
+  fall back to the value from a more general stanza.
+* You can use '*' as a wildcard within a listed user name to match zero
+  or more characters. The Splunk platform matches the wildcard pattern
+  against the entire user name, not a substring, and the match is
+  case-insensitive. You can include more than one '*' in a single entry.
+  For example, 'svc-*' matches 'svc-batch', 'svc-admin', and 'svc-'. A single
+  '*' in the middle, such as 'svc-*prod', matches 'svc-prod', 'svc-admin-prod',
+  and 'svc-company-user-prod'.
+* A value of "*" means the Splunk platform excludes every user name,
+  which blocks all OIDC authentication.
 * This setting is optional.
 * No default.
 
@@ -2259,6 +2292,13 @@ circularAuth = <boolean>
 * A value of "true" means the Splunk platform uses Splunk identity credentials
   to authenticate with CUI services. Single sign-on between Splunk and CUI
   becomes active.
+* When this setting has a value of "true" and
+  'splunkOAuthAuthorizationServer' has no explicit value, the Splunk platform
+  turns on the OAuth authorization server because circular authentication
+  depends on it.
+* An explicit value of "false" for 'splunkOAuthAuthorizationServer' overrides
+  that default. In that combination, the circular authentication runtime is
+  inactive even though 'circularAuth' has a value of "true".
 * A value of "false" means the Splunk platform does not authenticate with
   CUI using Splunk identity credentials. CUI integration is inactive.
 * The '/services/authentication/cisco_identity' endpoint uses this same
@@ -2266,6 +2306,68 @@ circularAuth = <boolean>
   invalid, the endpoint reports 'enabled=null' and rejects updates. An
   explicit "true" or "false" value makes the endpoint available for updates.
 * Default: false
+
+cuiManagedIdps = <boolean>
+* Whether or not the Splunk platform supports identity providers configured
+  in Cisco Unified Identity (CUI) through Splunk Identity Service (SIS).
+  These can be OpenID Connect (OIDC), SAML, or any other kind of identity
+  provider that CUI supports, because the Splunk platform signs users in
+  through SIS rather than directly through the upstream identity provider.
+* A value of "true" means the Splunk platform turns on the SIS runtime,
+  establishes trust with SIS, and turns on the SIS OIDC client flow and
+  SIS token exchange. Users access CUI-managed identity providers with
+  'idp_label=cui_managed_idp'. The platform also exposes the multi-IdP
+  OIDC configuration, role mapping, and client JWKS endpoints.
+* A value of "false" means the Splunk platform turns off CUI-managed IdP
+  login and the multi-IdP OIDC configuration, role mapping, and client
+  JWKS endpoints. The default IdP login that 'circularAuth' controls
+  remains unchanged. Direct SIS IdP login, including Secure Product
+  Access, remains available when another SIS feature turns on the SIS
+  OIDC client flow.
+* The 'automaticTrustBootstrap', 'sisOidcClientFlow', and 'sisTokenExchange'
+  settings in '[sis:settings]' can override the corresponding defaults.
+  When you turn a setting off, the Splunk platform turns off the
+  corresponding capability.
+* The Cloud Control application opens the Splunk platform through a
+  cross-launch request. It supplies the cross-launch token in the
+  'cl_token' login request parameter.
+* The 'idp_label' login request parameter selects the SIS identity provider
+  integration. The 'cui' label identifies the CUI integration in SIS.
+* Splunk Web routes a login request with a cross-launch token, no
+  'idp_label' value, and no 'skip_sis=true' through the SIS authorization
+  code flow using 'cui', even when 'circularAuth' is off.
+* Splunk Web uses this routing only when 'sisOidcClientFlow' has a value
+  of "true" and the Splunk platform has saved OIDC client configuration.
+* For login requests without a cross-launch token, this feature does not
+  select a default IdP. Splunk Web uses the IdP label from the request.
+* Default: false
+
+splunkOAuthAuthorizationServer = <boolean>
+* Whether or not the Splunk platform turns on its OpenID
+  Connect (OIDC)/OAuth2 authorization server.
+* When the server is on, it exposes Open Authorization (OAuth)/OIDC endpoints
+  including authorization code flow, token exchange, discovery, and JSON Web
+  Key Sets (JWKS) for use by external OAuth clients and Splunk-managed
+  integrations.
+* Authorization code flow is the standard OAuth mechanism that lets a client
+  application obtain tokens on behalf of a user after the user logs in.
+* Discovery and JWKS endpoints let clients retrieve server metadata and
+  public keys for token validation.
+* This is an advanced setting. Do not modify it unless Splunk
+  Support directs you to do so.
+* A value of "true" means external OAuth clients and Splunk-managed
+  integrations can use this instance as an authorization server to obtain
+  tokens. 
+  * The Splunk platform also turns on the Splunk Identity Service (SIS)
+    runtime. It uses default values of "true" for the
+    'automaticTrustBootstrap' and 'sisOidcClientFlow' settings unless those
+    settings have explicit values in the '[sis:settings]' stanza.
+* A value of "false" means this instance does not issue tokens as an
+  authorization server. An explicit value of "false" takes precedence over
+  'circularAuth'. Because circular authentication requires the authorization
+  server, this combination makes circular authentication inactive at runtime.
+* Default (when 'circularAuth' has a value of "true"): true
+* Default (otherwise): false
 
 [sis:settings]
 * Advanced individual settings for Splunk Identity Service (SIS) capabilities.
@@ -2284,7 +2386,7 @@ automaticTrustBootstrap = <boolean>
   function without manual trust configuration.
 * A value of "false" means the Splunk platform does not attempt to establish
   trust with Splunk Identity Service at startup.
-* Default (when 'secureProdAccess', 'circularAuth', or
+* Default (when 'secureProdAccess', 'circularAuth', 'cuiManagedIdps', or
   'splunkOAuthAuthorizationServer' has a value of "true"): true
 * Default (otherwise): false
 
@@ -2297,20 +2399,22 @@ sisOidcClientFlow = <boolean>
 * A value of "false" means the Splunk platform does not initiate the OIDC
   client flow toward Splunk Identity Service. SIS-backed user authentication
   is inactive.
-* Default (when 'secureProdAccess', 'circularAuth', or
+* Default (when 'secureProdAccess', 'circularAuth', 'cuiManagedIdps', or
   'splunkOAuthAuthorizationServer' has a value of "true"): true
 * Default (otherwise): false
 
 sisTokenExchange = <boolean>
 * Whether or not the Splunk platform exchanges tokens with Splunk
-  Identity Service to support circular authentication flows.
-* A value of "true" means the Splunk platform exchanges Splunk tokens for
-  SIS tokens, so that services depending on circular authentication can
-  authenticate on behalf of logged-in users.
+  Identity Service.
+* A value of "true" means the Splunk platform turns on SIS-backed token
+  exchange. Supported exchanges depend on SIS policy and the user's
+  linked identities.
+  Supported exchanges depend on SIS policy and the user's linked identities.
 * A value of "false" means token exchange with Splunk Identity Service is
-  inactive. Services depending on circular authentication cannot obtain
-  SIS tokens.
-* Default (when 'circularAuth' has a value of "true"): true
+  inactive. Services depending on SIS-backed token exchange cannot obtain
+  tokens through this flow.
+* Default (when 'circularAuth' or 'cuiManagedIdps' has a value of
+  "true"): true
 * Default (otherwise): false
 
 allowSamlSessionlessCrossLaunch = <boolean>
@@ -2326,26 +2430,21 @@ allowSamlSessionlessCrossLaunch = <boolean>
 * Default: false
 
 oidcJitProvision = <boolean>
-* Whether or not SIS-backed OpenID Connect (OIDC) just-in-time (JIT) user
-  provisioning is turned on.
-* JIT provisioning means the Splunk platform automatically creates a local
-  user account the first time a user authenticates through Splunk Identity
-  Service, without requiring an administrator to create the account in advance.
-* When OIDC JIT provisioning is active, the Splunk platform automatically
-  provisions local Splunk accounts upon first login for users who
-  authenticate through Splunk Identity Service.
+* Whether or not the Splunk platform fetches OpenID Connect (OIDC) user claims
+  from SIS when the user is absent from the local OIDC user cache.
 * Requires 'sisOidcClientFlow' to have a value of "true".
-* A value of "true" means the Splunk platform automatically creates a
-  local user account the first time a user authenticates through
-  Splunk Identity Service without requiring prior manual provisioning.
-* A value of "false" means that the Splunk platform rejects first-time
-  logins for users who authenticate through SIS. You must provision a
-  local Splunk user for that user first.
+* A value of "true" means the Splunk platform fetches and caches user
+  claims from SIS when a user lookup misses the local cache.
+* A value of "false" means the Splunk platform does not fetch user claims
+  on a cache miss. OIDC login can still populate the cache with claims
+  from the validated SIS ID token, including on a user's first login.
 * Default: false
 
 defaultSisIdpLabel = <string>
-* The identity provider label that Splunk Web shows for login flows
-  that use Splunk Identity Service.
+* The identity provider label that Splunk Web selects for automatic SIS
+  login when 'circularAuth' is on and the request has no explicit IdP label.
+* Cross-launch requests that use SIS without an explicit IdP label select
+  'cui' regardless of this setting.
 * Default (when 'circularAuth' has a value of "true"): cui
 * Default (otherwise): empty string
 
@@ -2359,6 +2458,9 @@ oidcClientScopes = <space-separated list>
   to SIS.
 * SIS authorization server policy determines which requested scopes
   the Splunk platform accepts and returns.
+* SIS login requires the 'fedtype' scope. This scope supplies the signed
+  'idp_label' claim used to enforce the CUI-managed IdP feature flag. Login
+  fails if the ID token does not contain a non-empty string 'idp_label' claim.
 * Default: openid offline_access profile email groups fedtype
 
 oidcUserDomains = <comma-separated list>
@@ -2377,6 +2479,19 @@ oidcUserDomains = <comma-separated list>
 # Open Authorization version 2.0 (OAuth2) Token Validation Configuration
 ############################################################################
 [oauth2_settings]
+
+enableLocalhostAuthentication = <boolean>
+* Whether or not the Splunk platform attaches an internal OAuth2 bearer
+  authorization header to supported traffic that it sends to processes
+  that run on the same host (localhost).
+* A value of "true" means the Splunk platform attaches an internal OAuth2
+  bearer authorization header to supported traffic that it sends to
+  processes that run on the same host (localhost). If the Splunk platform
+  cannot obtain that header, it stops sending that traffic until it can
+  attach the header again.
+* A value of "false" means the Splunk platform sends that traffic without
+  an authorization header.
+* Default: false
 
 issuer_uri = <string>
 * The fully-qualified domain name of the search head cluster load balancer.
@@ -2646,7 +2761,7 @@ cloudconnect_tenant = <string>
   search head belongs.
 * The Splunk platform uses this setting value when it creates Splunk
   authorization tokens.
-* For this setting to work, the 'cloudconnect' setting must have
+* For this setting to work, the 'use_cloudconnect' setting must have
   a value of "true".
 * This setting is optional.
 * No default.

@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # Forwarders require outputs.conf. Splunk instances that do not forward
 # do not use it. Outputs.conf determines how the forwarder sends data to
@@ -284,6 +284,94 @@ negotiateNewProtocol = <boolean>
 * The default value of the 'negotiateProtocolLevel' setting.
 * DEPRECATED. Set 'negotiateProtocolLevel' instead.
 * Default: true
+
+s2sAuthMode = [disabled|audit|auto|strict]
+* Controls whether the forwarder performs the Splunk-to-Splunk (S2S)
+  authentication handshake when connecting to an indexer.
+* You can configure this setting at the [tcpout] or [tcpout:<target_group>]
+  stanza levels. You cannot set it for individual servers at the
+  [tcpout-server: ...] stanza level.
+* The forwarder performs the handshake only when 'sendCookedData' has a value
+  of "true".
+* When Transport Layer Security (TLS) is active for the tcpout connection, the
+  handshake uses Request for Comments (RFC) 5705 TLS exporter material as the
+  input keying material (IKM) for HKDF, a key derivation function based on
+  Hash-based Message Authentication Code (HMAC).
+* When TLS is not active for the connection, the handshake has no secret input
+  and all of its inputs are public. In that case the handshake confirms that
+  both peers followed the same exchange, but it does not authenticate either
+  peer.
+* Use TLS for the tcpout connection to bind the handshake to the TLS session.
+  Every indexer in that TLS session can derive a valid proof, so TLS alone does
+  not establish which indexer is answering.
+* The handshake does not authenticate peer identity or prove software
+  authenticity, with or without TLS.
+* The forwarder authenticates the identity of the indexer only when it
+  validates the TLS certificate from the indexer. See the
+  'sslVerifyServerCert' setting.
+* The receiver checks the 'token' setting in
+  'inputs.conf:[splunktcptoken://<token name>]' separately.
+* The forwarder derives a proof from the session key and the handshake
+  messages.
+* When the indexer verifies the proof, it confirms that both peers derived the
+  same key from the same exchange.
+* Acceptance means that the indexer verified the forwarder's proof.
+* Rejection means that the indexer could not complete the authentication
+  handshake. The indexer includes a reason when it rejects the handshake.
+  Verifying the proof is one of several steps that can fail; protocol-version
+  or authentication-epoch negotiation, key derivation, and challenge handling
+  can fail too.
+* In all modes except "disabled", the forwarder withholds event data when an
+  indexer advertises handshake support.
+* The forwarder releases the event data after acceptance. In the "audit" mode
+  it also releases the event data after a failure or a timeout.
+* An unresponsive indexer can delay a new connection by up to the value of
+  's2sAuthHandshakeTimeout'. The indexer advertises support but not its mode,
+  so the forwarder waits for an outcome before sending event data.
+* A value of "disabled" means the forwarder does not advertise or perform the
+  handshake. A receiver in "strict" mode refuses the connection.
+* A value of "audit" means the forwarder performs the handshake and logs
+  failures. The forwarder continues forwarding after a rejection or timeout.
+* A value of "auto" means the forwarder requires the handshake to succeed
+  when an indexer advertises support. The forwarder proceeds without a
+  handshake when the indexer does not advertise support.
+* A value of "strict" means the forwarder always requires a successful
+  handshake. The forwarder closes connections to indexers that do not advertise
+  support, reject the handshake, or do not report an outcome before the timeout
+  expires.
+* For the receiver side of this handshake, see 's2sAuthMode' in inputs.conf.
+* If a target group 's2sAuthMode' setting is not one of the listed values, the
+  forwarder logs an error and uses the value of 's2sAuthMode' from the global
+  [tcpout] stanza.
+* If the global 's2sAuthMode' setting is not one of the listed values, the
+  forwarder logs an error and uses the default value.
+* You must reload the Splunk platform configuration for changes to this
+  setting to take effect.
+* During the reload, the forwarder gracefully shuts down existing connections
+  and creates new connections that use the new mode.
+* The forwarder lets events already in flight complete their acknowledgment
+  cycle on the old connections.
+* Default: audit
+
+s2sAuthHandshakeTimeout = <integer>
+* The time, in seconds, that the forwarder waits for the Splunk-to-Splunk (S2S)
+  authentication handshake to complete.
+* You can configure this setting at the [tcpout] or [tcpout:<target_group>]
+  stanza levels. You cannot set it for individual servers at the
+  [tcpout-server: ...] stanza level.
+* The forwarder starts this timeout when it sends its opening handshake
+  message, and stops it when the indexer accepts or rejects the handshake.
+* In the "auto" and "strict" 's2sAuthMode' modes, the forwarder closes the
+  connection when the timeout expires.
+* In the "audit" mode, the forwarder logs the timeout and continues forwarding.
+* In the "disabled" mode, the forwarder does not start this timeout.
+* Must be a positive integer without a unit suffix.
+* If a target group 's2sAuthHandshakeTimeout' setting has no value or has a
+  value that is not a plain integer, the forwarder uses the value of
+  's2sAuthHandshakeTimeout' from the global [tcpout] stanza.
+* If the value the forwarder reads is 0 or less, or neither stanza has a valid
+  value, the forwarder uses the default value.
+* Default: 30
 
 channelReapInterval = <integer>
 * How often, in milliseconds, that channel codes are reaped, or made

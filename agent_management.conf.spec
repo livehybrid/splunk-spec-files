@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -277,3 +277,70 @@ stale_csv_cleanup_ttl_m = <positive integer>
   before agent management considers them stale
   and eligible for cleanup.
 * Default: 10080 (7 days)
+
+[fleet_snapshot]
+* Agent management settings for periodic collection of a fleet snapshot.
+* Agent management includes, in each fleet snapshot, the identity of the
+  local agent management node and the list of agents that the node
+  manages.
+* Agent management collects one snapshot per interval and sends it to
+  every enabled upload target. Each upload target has its own stanza.
+* Currently supported upload targets: splunk_topology
+* An upload target with an empty 'uri' setting does not receive fleet
+  snapshots.
+
+upload_interval_m = <positive integer>
+* How often, in minutes, agent management collects a fleet snapshot and
+  sends it to each enabled upload target.
+* If a collection is still in progress when the interval elapses, agent
+  management skips that interval instead of running two collections at
+  the same time.
+* Increase this value on a deployment server that manages a large number
+  of agents, to reduce the load that agent management places on the
+  deployment server.
+* Default: 60
+
+collect_timeout_m = <positive integer>
+* The maximum amount of time, in minutes, that agent management can spend
+  collecting a single fleet snapshot before it times out.
+* If agent management does not finish collecting a snapshot before this
+  timeout elapses, it discards the snapshot and sends nothing, so that
+  an upload target never receives a partial list of agents.
+* Agent management takes longer to collect a snapshot as the number of
+  managed agents grows. Increase this value if agent management needs
+  more time to collect a large fleet.
+* Default: 30
+
+upload_timeout_m = <positive integer>
+* The maximum amount of time, in minutes, that agent management can spend
+  sending a fleet snapshot to a single upload target before it times out.
+* Each upload target has its own timeout. A target that times out does
+  not affect any other target.
+* Default: 10
+
+[splunk_topology]
+* Agent management settings for sending a fleet snapshot to the
+  splunk-topology sidecar.
+* The splunk-topology sidecar collects information about the stack 
+  and provides an API that describes the detected stack topology.
+* The splunk-topology sidecar uses the snapshot to include the agents
+  managed by the agent management sidecar in the deployment topology.
+
+uri = <string>
+* The base URL that the agent management sidecar uses to send fleet
+  snapshots to the splunk-topology sidecar.
+* An empty value means that agent management does not send fleet
+  snapshots to splunk-topology.
+* Default: empty string
+
+pass4SymmKey = <string>
+* The secret that the agent management and splunk-topology sidecars share.
+  Agent management uses this secret to sign each fleet snapshot that it sends.
+* This value must match the secret that an administrator configures in
+  the splunk-topology sidecar that receives the snapshot.
+* An unencrypted password cannot begin with "$1$", "$7$", or "$8$".
+  Splunk software reserves these prefixes to identify passwords that are
+  already encrypted.
+* An empty value means that agent management does not send fleet
+  snapshots to splunk-topology.
+* Default: empty string

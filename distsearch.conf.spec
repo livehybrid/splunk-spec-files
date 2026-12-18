@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible attributes and values you can use to configure
 # distributed search.
@@ -157,7 +157,7 @@ serverTimeout = <integer>
 connectionTimeout = <integer>
 * The maximum amount of time to wait, in seconds, when the search head
   is attempting to establish a connection to the search peer.
-* Default: 10
+* Default: 3
 
 sendTimeout = <integer>
 * The maximum amount of time to wait, in seconds, when the search head
@@ -286,6 +286,14 @@ legacyKeyLengthAuthPolicy = [ warn | reject ]
 #******************************************************************************
 
 [replicationSettings]
+
+* You can reload the [replicationSettings] stanza without restarting splunkd.
+* To turn on remote file system (RFS) replication, give 'enableRFSMonitoring'
+  a value of "true" on the search peers before you give 'replicationPolicy'
+  a value of "rfs" on the search head.
+* To turn off RFS monitoring on the search peers, first give
+  'replicationPolicy' a value of "classic" on the search head.
+  Then give 'enableRFSMonitoring' a value of "false" on the search peers.
 
 replicationPolicy = [classic | cascading | rfs | mounted]
 * The strategy used by the search head to replicate knowledge bundle across all
@@ -655,6 +663,9 @@ replicate.<conf_file_name> = <boolean>
   file path under $SPLUNK_HOME/etc/.
 * This setting supersedes any regex matches found under 'replicationDenyList'
   or 'replicationAllowlist'.
+* The Splunk platform supports reloading this stanza without a restart.
+* The Splunk platform applies these file-specific rules when it builds its
+  next knowledge bundle.
 * Optional.
 * No default.
 

@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible attribute/value pairs for rollup policy entries in
 # metric_rollups.conf.  You can configure rollup policies by creating your own
@@ -97,11 +97,39 @@ aggregation.<metric_name> = <'#' separated list of aggregation functions>
 * Supported aggregation functions: [avg|count|max|median|min|perc<int>|sum]
 * Default: no values
 
+useCalendarDaySpan = <boolean>
+* Whether or not the Splunk software retains calendar units for day-or-larger
+  spans when it generates searches for this rollup policy.
+* A value of "true" means that the Splunk software retains spans such as
+  "1d". Calendar spans use boundaries in the effective search timezone and
+  account for daylight saving time changes.
+* A value of "false" means that the Splunk software normalizes spans to a
+  fixed number of seconds. The Splunk software retains compatibility with
+  existing saved search names, source values, metric name suffixes, dispatch
+  times, and "rollup_span" dimension values. For example, it normalizes "1d"
+  to "86400s".
+* The Splunk software normalizes fixed-duration spans such as "24h" and
+  "86400s" to "86400s" regardless of 'useCalendarDaySpan'.
+* Rollup summaries for the same target index are duplicates when their
+  normalized spans match.
+* A value of "true" means that the Splunk platform can use the same target
+  index for "1d" and "24h" because it normalizes them to "1d" and "86400s",
+  respectively.
+* The 'useCalendarDaySpan' setting applies to every summary in the
+  policy stanza.
+* You can set 'useCalendarDaySpan' in the [default] stanza or at the top
+  level and override 'useCalendarDaySpan' in a policy stanza.
+* Optional.
+* Default: false
+
 rollup.<summary number>.span = <time range string>
 * Required for each rollup summary in the rollup policy.
 * The Splunk software defines the '<summary number>' when you create a summary
   policy through Splunk Web or the REST API endpoint.
 * Defines the rollup period for a rollup summary.
+* See the description of 'useCalendarDaySpan' for the difference between
+  calendar spans such as "1d" and fixed-duration spans such as "24h" or
+  "86400s".
 * The '<time range string>' cannot be shorter than the 'minSpanAllowed' setting
   in limits.conf.
 * This setting is required. Do not leave it blank.

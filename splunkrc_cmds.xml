@@ -5885,6 +5885,7 @@ Basic Splunk CLI commands:
 
         search                         search a Splunk index
         login,logout                   authenticate a session to a Splunk server
+                                       (login -type=device -idp=<label> signs in through a browser)
         start,stop,restart,status      manage Splunk processes
         spool                          load a file or directory into an index
         add,edit,remove,list           manage data inputs, user accounts, saved searches
