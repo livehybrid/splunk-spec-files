@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible setting/value pairs for saved search entries in
 # the savedsearches.conf file.  You can configure saved searches by creating
@@ -429,6 +429,29 @@ action.email.sendresults = [1|0]
 * Specify whether to include search results in the alert notification email.
 * Default: 0 (false)
     (or the 'sendresults' setting in the alert_actions.conf file)
+
+action.email.dashboard.layout_ids = <comma-separated list>
+* A comma-separated list of 'layoutId' values that specifies which tabs the
+  Splunk platform exports from a Dashboard Studio dashboard as part of a
+  scheduled PDF or PNG export.
+* Each value is the 'layoutId' of a tab in the 'layout.tabs.items' array of
+  the dashboard definition.
+* The Splunk platform exports the selected tabs in the order that they appear
+  on the dashboard, not in the order that you list them.
+* The Splunk platform skips values that do not match a tab on the dashboard.
+* If no values match a tab on the dashboard, the export fails.
+* The Splunk platform ignores this setting for dashboards that do not have
+  tabs.
+* An empty string means that the Splunk platform uses the value of
+  'alert_actions.conf:[email]/dashboard.layout_ids' instead.
+* This setting has no effect unless
+  'web-features.conf:[feature:pdfgen]/activate_scheduled_export_tabs' has a
+  value of "true".
+* When 'activate_scheduled_export_tabs' has a value of "false", the Splunk
+  platform exports only the first tab of the dashboard.
+* If a PNG export contains more than one tab, the Splunk platform delivers
+  the export as a ZIP archive that contains one PNG file per tab.
+* Default: empty string
 
 
 #******

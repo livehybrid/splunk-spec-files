@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file maintains the migration status in Splunk Enterprise.
 #

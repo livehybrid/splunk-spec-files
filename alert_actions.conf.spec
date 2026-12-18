@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -396,6 +396,29 @@ allow_empty_attachment = <boolean>
 
 pdfview = <string>
 * The name of the view to send as a PDF file.
+
+dashboard.layout_ids = <comma-separated list>
+* A comma-separated list of 'layoutId' values that specifies which tabs the
+  Splunk platform exports from a Dashboard Studio dashboard in PDF or PNG
+  format.
+* Each value is the 'layoutId' of a tab in the 'layout.tabs.items' array of
+  the dashboard definition.
+* The Splunk platform exports the selected tabs in the order that they appear
+  on the dashboard, not in the order that you list them.
+* The Splunk platform skips values that do not match a tab on the dashboard.
+* If no values match a tab on the dashboard, the export fails.
+* The Splunk platform ignores this setting for dashboards that do not have
+  tabs.
+* An empty string means that the Splunk platform exports all tabs from the
+  dashboard.
+* This setting has no effect unless
+  'web-features.conf:[feature:pdfgen]/activate_scheduled_export_tabs' has a
+  value of "true".
+* When 'activate_scheduled_export_tabs' has a value of "false", the Splunk
+  platform exports only the first tab of the dashboard.
+* If a PNG export contains more than one tab, the Splunk platform delivers
+  the export as a ZIP archive that contains one PNG file per tab.
+* Default: empty string
 
 reportPaperSize = [letter|legal|ledger|a2|a3|a4|a5]
 * Default paper size for PDFs.

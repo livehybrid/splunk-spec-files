@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -57,6 +57,20 @@ allow_basic = <boolean>
   Support.
 * Default: false
 
+indexer_capacity_pressure_predicate_metrics_collection = <boolean>
+* Whether or not workload management collects observations for the
+  "indexer_capacity_pressure" predicate.
+* A value of "true" means workload management collects observations
+  periodically.
+* Collection starts only when this setting is "true" and at least one
+  active workload rule or active search filter rule uses the
+  "indexer_capacity_pressure" predicate.
+* A value of "false" means workload management does not collect observations.
+  Workload management skips rules that use this predicate and rejects requests
+  to create or edit those rules.
+* You can reload this setting without restarting the instance.
+* Default: true
+
 async_remote_move = <boolean>
 * Whether or not the search head sends remote move requests asynchronously for
   runtime workload rule move actions.
@@ -92,7 +106,7 @@ apply_rules_to_non_detached_searches = <boolean>
   Workload management still attempts a matching "move" action whether or not
   the search is detached.
 * NOTE: Do not change this setting unless instructed to do so by Splunk Support.
-* Default: false
+* Default: true
 
 default_pool = <string>
 * Specifies the default workload pool to be used at runtime for search workloads.

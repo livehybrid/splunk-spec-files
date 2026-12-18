@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -793,6 +793,15 @@ coldToFrozenScript = <path to script interpreter> <path to script>
 * Specifies a script to run when data is to leave the splunk index system.
   * Essentially, this implements any archival tasks before the data is
     deleted out of its default location.
+* The 'data/indexes' endpoint rejects a request to create or edit an
+  index if you include 'coldToFrozenScript', even with an empty value.
+  The endpoint returns status code 400 and makes no changes to the index
+  configuration.
+* The 'splunk add index' and 'splunk edit index' commands use this
+  endpoint, so they also reject 'coldToFrozenScript'.
+* To configure 'coldToFrozenScript', edit the indexes.conf file. Add or
+  update the setting in the [<index>] stanza, where <index> is the name of
+  the index you want to configure.
 * Add "$DIR" (including quotes) to this setting on Windows (see below
   for details).
 * Script Requirements:
@@ -2803,15 +2812,28 @@ federated.provider = <provider_name>
 * Default: ""
 
 federated.dataset = <string>
-* Identifies the dataset located on the federated providers.
-* The dataset takes a format of <prefix>:<remote_name>.
-* If the 'federated.provider' is a "splunk" type provider:
-  * <prefix> can be "index", "metricindex", "datamodel", "lastjob", or 
-    "savedsearch".
+* Identifies a dataset located on the federated provider.
+* Use the format <prefix>:<remote_name>.
+* If 'federated.provider' is a "splunk" type provider:
+  * <prefix> can be "index", "metricindex", "datamodel", "lastjob", or
+    "savedsearch". Splunk software rejects a value that has any other <prefix>.
   * <remote_name> is the name of an index, metric index, data model, load job 
-    or saved search, depending on the <prefix> value. The dataset must be 
-    defined on the remote search head. A saved search name can be provided as 
-    the <remote_name> for both the savedsearch and lastjob <prefix> options.
+    or saved search, as determined by <prefix>. The dataset must be 
+    defined on the remote search head. For both the "savedsearch" and "lastjob"
+    prefixes, <remote_name> can be the name of a saved search defined on the
+    remote search head.
+  * Splunk software validates <remote_name> when you create or edit the
+    federated index through Splunk Web or the Splunk platform REST API, and
+    again when a search uses the federated index.
+    * For the "index" and "metricindex" prefixes, <remote_name> can contain
+      only letters, numbers, hyphens, and underscores. It cannot be empty,
+      begin with a hyphen, exceed 2048 characters, or be "kvstore". Unlike
+      the name of a local index, <remote_name> can begin with an underscore.
+    * For the "datamodel" prefix, <remote_name> can contain only letters,
+      numbers, underscores, periods, and hyphens. It cannot be empty, begin
+      or end with a period, or contain consecutive periods.
+    * For the "savedsearch" and "lastjob" prefixes, <remote_name> cannot be
+      empty.
 * If the 'federated.provider' is an "aws_s3" type provider:
   * <prefix> must be "aws_glue_table".
     * <remote_name> is the name of an AWS Glue Data Catalog table that is used

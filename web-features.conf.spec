@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -191,6 +191,22 @@ activate_spl2_datasources = <boolean>
 
 [feature:pdfgen]
 
+activate_scheduled_export_tabs = <boolean>
+* Whether or not Dashboard Studio includes dashboard tabs in scheduled
+  exports.
+* A value of "true" means that Dashboard Studio includes the tabs that you
+  select in the Scheduled Export dialog in each scheduled export.
+* When the schedule has no tab selection, Dashboard Studio includes every tab.
+* For an export with more than one tab, a Portable Document Format (PDF)
+  export has one page for each tab.
+* For an export with more than one tab, a Portable Network Graphics (PNG)
+  export is a ZIP file with one PNG image for each tab.
+* A value of "false" means that Dashboard Studio exports only the first tab of
+  the dashboard, and the Scheduled Export dialog does not show tab selection.
+* When this setting has a value of "false", Dashboard Studio ignores any tab
+  selection that the schedule already has.
+* Default: true
+
 activate_chromium_legacy_export = <boolean>
 * REMOVED. This setting has been removed and has no effect.
 
@@ -228,6 +244,19 @@ enable_new_data_management_home = <boolean>
   and navigates to the landing page on the Splunk Cloud Services (SCS) tenant
   for Splunk Cloud Platform.
 * Default: true
+
+enable_edge_processor = <boolean>
+* Whether or not to display the Edge Processors tab in Data Management
+* A value of "true" means that the link for Edge Processors should be shown.
+* A value of "false" means that the link for Edge Processors should not be shown.
+* Default: true
+
+enable_ingest_processor = <boolean>
+* Whether or not to display the Ingest Processor tab in Data Management
+  app home page on the Splunk platform deployment.
+* A value of "true" means that the link for Ingest Processor should be shown.
+* A value of "false" means that the link for Ingest Processor should not be shown.
+* Default: false
 
 [feature:manager_xml_pages]
 
@@ -332,12 +361,33 @@ enable_admin_LDAP-groups_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_admin_tags_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "All unique
+  tag objects" page.
+* A value of "true" means Splunk Web loads the updated "All unique tag objects"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "All unique tag objects" page
+  that uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_advancedsearch_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Advanced search" page.
 * A value of "true" means Splunk Web loads the updated "Advanced search"
   page implemented with the React JavaScript library.
 * A value of "false" means Splunk Web loads the "Advanced search" page that uses
   the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_alert_actions_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Alert Actions" page.
+* A value of "true" means Splunk Web loads the updated "Alert Actions"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Alert Actions" page that uses
+  the Backbone implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
 * Default: true
@@ -360,7 +410,7 @@ enable_authentication_changepassword_vnext = <boolean>
   implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
-* Default: true
+* Default: false
 
 enable_authentication_providers_LDAP_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "LDAP" page.
@@ -420,6 +470,16 @@ enable_bulkreassign_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_control_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Server controls" page.
+* A value of "true" means Splunk Web loads the updated "Server controls"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Server controls" page that
+  uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_dashboards_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Dashboards" page.
 * A value of "true" means Splunk Web loads the updated "Dashboards"
@@ -431,17 +491,21 @@ enable_dashboards_vnext = <boolean>
 * Default: true
 
 enable_data_indexes_cloud_vnext = <boolean>
-* Whether or not Splunk Web loads the React-based "Indexes cloud" page.
-* A value of "true" means Splunk Web loads the updated "Indexes cloud"
+* REMOVED. This setting has been removed and no longer has any effect.
+
+enable_data_indexes_vnext = <boolean>
+* REMOVED. This setting has been removed
+  and no longer has any effect.
+
+enable_data_inputs_monitor_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Files & directories" page.
+* A value of "true" means Splunk Web loads the updated "Files & directories"
   page implemented with the React JavaScript library.
-* A value of "false" means Splunk Web loads the "Indexes cloud" page that uses
-  the Backbone implementation.
+* A value of "false" means Splunk Web loads the "Files & directories" page
+  that uses the Python and XML implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
 * Default: true
-
-enable_data_indexes_vnext = <boolean>
-* REMOVED. This setting has been removed and no longer has any effect.
 
 enable_data_lookup-table-files_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Lookup table files" page.
@@ -451,7 +515,7 @@ enable_data_lookup-table-files_vnext = <boolean>
   uses the Python and XML implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
-* Default: false
+* Default: true
 
 enable_data_macros_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Search macros" page.
@@ -459,6 +523,16 @@ enable_data_macros_vnext = <boolean>
   page implemented with the React JavaScript library.
 * A value of "false" means Splunk Web loads the "Search macros" page that uses
   the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_data_model_manager_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Data models" page.
+* A value of "true" means Splunk Web loads the updated "Data models" 
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Data models" page that uses
+  the Backbone implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
 * Default: true
@@ -573,8 +647,28 @@ enable_data_ui_workflow-actions_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_datainputstats_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Data inputs" page.
+* A value of "true" means Splunk Web loads the updated "Data inputs"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Data inputs" page that uses
+  the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_datasets_vnext = <boolean>
 * REMOVED. This setting has been removed and no longer has any effect.
+
+enable_deployment_client_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Deployment client" page.
+* A value of "true" means Splunk Web loads the updated "Deployment client"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Deployment client" page that
+  uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
 
 enable_duo_mfa_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Duo-MFA" page for Duo
@@ -607,6 +701,17 @@ enable_fields_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_forwardreceive_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Forwarding and receiving"
+  page.
+* A value of "true" means Splunk Web loads the updated page implemented with
+  the React JavaScript library.
+* A value of "false" means Splunk Web loads the page that uses the Python and
+  XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_global_banner_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Global banner settings" page.
 * A value of "true" means Splunk Web loads the updated "Global banner settings"
@@ -617,8 +722,27 @@ enable_global_banner_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_health_manager_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Health Report Manager" page.
+* A value of "true" means Splunk Web loads the updated "Health Report Manager"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Health Report Manager" page
+  that uses the Backbone implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_home_vnext = <boolean>
 * REMOVED. This setting has been removed and no longer has any effect.
+
+enable_job_inspector_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Job Inspector" page.
+* A value of "true" means Splunk Web loads the updated "Job Inspector"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the existing "Job Inspector" page.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: false
 
 enable_job_manager_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Job manager" page.
@@ -639,6 +763,17 @@ enable_login_page_settings_vnext = <boolean>
 * You must restart the Splunk platform for changes to this setting to
   take effect.
 * Default: true
+
+enable_login_vnext = <boolean>
+* Whether or not Splunk Web loads the login page implemented with the React
+  JavaScript library.
+* A value of "true" means Splunk Web loads the React login page.
+* A value of "false" means Splunk Web loads the legacy login page.
+* Splunk Web uses the '/account/login' route and the existing
+  authentication flow for both values.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: false
 
 enable_lookup_geoip_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "GeoIP lookups file" page.
@@ -711,6 +846,27 @@ enable_saved_eventtypes_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_saved_fvtags_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "List by field value pair"
+  page.
+* A value of "true" means Splunk Web loads the updated "List by field value
+  pair" page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "List by field value pair" page
+  that uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_saved_ntags_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "List by tag name" page.
+* A value of "true" means Splunk Web loads the updated "List by tag name"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "List by tag name" page that
+  uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
 enable_saved_searches_advancededit_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "Saved search advanced edit"
   page.
@@ -723,11 +879,70 @@ enable_saved_searches_advancededit_vnext = <boolean>
   take effect.
 * Default: true
 
+enable_server_logger_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Server logging" page.
+* A value of "true" means Splunk Web loads the updated "Server logging"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Server logging" page that
+  uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_search_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Search" page.
+* A value of "true" means Splunk Web loads the updated "Search" page
+  implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the existing "Search" page.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: false
+
+enable_searchprefs_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Search preferences" page.
+* A value of "true" means Splunk Web loads the updated "Search preferences"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Search preferences" page
+  implemented with the Backbone JavaScript library.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_show_source_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Show Source" page.
+* A value of "true" means Splunk Web loads the updated "Show Source" page
+  implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Show Source" page
+  implemented with the Backbone JavaScript library.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: false
+
 enable_server_settings_vnext = <boolean>
 * Whether or not Splunk Web loads the React-based "General settings" page.
 * A value of "true" means Splunk Web loads the updated "General settings"
   page implemented with the React JavaScript library.
 * A value of "false" means Splunk Web loads the "General settings" page that
+  uses the Python and XML implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_sourcetypes_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Sourcetypes" page.
+* A value of "true" means Splunk Web loads the updated "Sourcetypes"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Sourcetypes" page that
+  uses the Backbone implementation.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Default: true
+
+enable_systemsettings_vnext = <boolean>
+* Whether or not Splunk Web loads the React-based "Server settings" page.
+* A value of "true" means Splunk Web loads the updated "Server settings"
+  page implemented with the React JavaScript library.
+* A value of "false" means Splunk Web loads the "Server settings" page that
   uses the Python and XML implementation.
 * You must restart the Splunk platform for changes to this setting to
   take effect.
@@ -860,6 +1075,20 @@ enable_sidebar_preview = <boolean>
   column for events, and allows the preview sidebar in the Events view.
 * A value of "true" means that Splunk Web will show preview links and
   the preview sidebar will render.
+
+[feature:o11y_data_access_control]
+o11y_data_access_ui_api = <boolean>
+* Currently not supported. This setting is
+  related to a feature that is still under
+  development.
+* Whether or not the Splunk Web user interface (UI) and API endpoints
+  for managing datasets are available in the Splunk Observability Cloud app.
+* A value of "true" means that the UI for creating and editing roles displays
+  the "Datasets" tab, and the API endpoints for managing dataset access are
+  available for use.
+* A value of "false" means that the role management UI does not display the
+  "Datasets" tab, and attempting to call the API endpoints returns errors.
+* Default: false
 
 [feature:field_filters]
 
@@ -1052,6 +1281,27 @@ enable_fa_asl = <boolean>
   configurations associated with Federated Analytics can be updated.
 * Default: false
 
+activate_crawler_transparency = <boolean>
+* Whether or not Splunk Web displays crawler transparency user interface
+  elements for Federated Analytics.
+* The crawler transparency user interface elements affected by this setting
+  are the 'Caution' status and detailed status messages for federated datasets.
+* A value of "true" means Splunk Web displays these user interface elements.
+* A value of "false" means Splunk Web does not display these user
+  interface elements.
+* This setting affects only the display of the crawler transparency user
+  interface elements and has no other effect.
+* Default: false
+
+enable_flexible_partition = <boolean>
+* Whether or not the Catalog displays flexible partitioning options when you
+  configure data routing in a federated dataset.
+* A value of "true" means that you can customize the partition path that the
+  dataset writes the data to by including or excluding specific partitions.
+* A value of "false" means that you cannot customize the partition path, and
+  must choose between a limited set of supported path formats.
+* Default: true
+
 [feature:knowledge_object_favorites]
 enable_dashboards_favorites = <boolean>
 * Determines whether users can favorite dashboards.
@@ -1130,6 +1380,15 @@ enable_splunk_oauth_clients_ui = <boolean>
 * A value of "false" means that Splunk OAuth clients are not visible in Splunk Web.
 * Default: false
 
+enable_public_oauth_clients_ui = <boolean>
+* Whether or not Splunk Web offers public OAuth client registration.
+* A public OAuth client is an application that cannot keep a client secret
+  confidential, such as a browser or native application.
+* This setting controls only the public client choice for Splunk Web.
+* A value of "true" means Splunk Web offers a public client choice.
+* A value of "false" means Splunk Web does not offer a public client choice.
+* Default: false
+
 [feature:appserver_security]
 deactivate_custom_mako_templates = <boolean>
 * Whether or not Splunk Web blocks custom Mako templates shipped by apps.
@@ -1176,7 +1435,7 @@ enable_cron_schedule_restrictions_ui = <boolean>
   in Splunk Web.
 * A value of "false" means settings for cron schedule restrictions are not
   visible in Splunk Web.
-* Default: false
+* Default: true
 
 [feature:hec_mdl_raw_datasets]
 enable_hec_mdl_raw_datasets_ui = <boolean>

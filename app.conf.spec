@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -229,22 +229,19 @@ reload.<conf_file_name> = [ simple | never | rest_endpoints | access_endpoints <
 
 # Stanza-level reload triggers
 reload.<conf_file_name>.<conf_stanza_prefix> = [ simple | never | access_endpoints <handler_url> | http_get <handler_url> | http_post <handler_url> ]
-* Stanza-level reload triggers for indexer-cluster peers to reload only the
-  config file stanzas that are changed in the newly pushed cluster bundle.
-* With the stanza level reload triggers, we can have more granular control over
-  which subset of existing reload handlers to invoke depending on which stanzas
-  of a given config file have changed in the newly pushed cluster bundle. See
-  example below for more information.
+* When you activate or deactivate an app, the Splunk platform reloads only
+  changed stanzas in supported configuration files.
+* Indexer-cluster bundle pushes also use these stanza-level triggers.
 * Stanza level reload trigger values operate identically to conf-level reload
   trigger values, i.e. "simple", "never","access_endpoints", "http_get", "http_post".
-* For any stanza of <conf_file_name> that does NOT have a corresponding stanza-level
-  reload trigger listed under the [triggers] section of app.conf, the cluster peer
-  will fallback to the "rolling restart behavior" upon detecting changes of those
-  "missing" stanzas in the newly pushed cluster bundle.
-* Stanza-level reload triggers support 'inputs.conf', 'outputs.conf',
-  'server.conf', and 'distsearch.conf' for indexer-cluster bundle pushes.
-* For configuration replication, these triggers support only the
-  [userToRoleMap_SAML] stanza in 'authentication.conf'.
+* If no stanza-level trigger matches a changed stanza, the Splunk platform
+  uses the conf-level trigger for that configuration file. The conf-level
+  trigger determines the reload action or whether a restart is required.
+* Stanza-level reload triggers apply only to the 'inputs.conf', 'outputs.conf',
+  'server.conf', 'distsearch.conf', and 'authentication.conf' configuration
+  files.
+* For 'authentication.conf', only the [userToRoleMap_SAML] stanza supports a
+  stanza-level reload trigger.
 * NOTE: The "conf_file_name" value does not include the file extension ".conf".
 
 [shclustering]

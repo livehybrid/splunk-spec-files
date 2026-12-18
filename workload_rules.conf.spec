@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -57,8 +57,11 @@ predicate = <string>
 * The format is a logical expression where the predicate is <type>=<value>.
 * For example, "app=search AND (NOT role=power)".
 * The valid <type> values are "app", "role", "user", "index",
-  "indexes_count", "search_type", "search_mode", "search_time_range", and
-  "runtime". Provide the exact value for the specified <type>.
+  "indexes_count", "search_type", "search_mode", "search_time_range",
+  "runtime", "is_federated_search_on_rsh",
+  "is_scheduled_federated_search_on_rsh", and
+  "indexer_capacity_pressure". Provide the exact value for the specified
+  <type>.
 * For the "app" type, provide the name of the app. For example,
   "app=search".
 * For the "role" type, provide the name of the role. For example,
@@ -80,10 +83,38 @@ predicate = <string>
 * For the "indexes_count" type, provide a non-negative integer that
   indicates the number of indexes targeted by the search. Supported
   operators are "=", ">", and "<". For example, "indexes_count>500".
+* For the "is_federated_search_on_rsh" type, provide "true" or "false".
+  A value of "true" means the search is a federated search that runs on a
+  remote search head. A value of "false" means the search is not a
+  federated search that runs on a remote search head. The
+  "is_federated_search_on_rsh" type supports the "=" and "!=" operators.
+* For the "is_scheduled_federated_search_on_rsh" type, provide "true" or
+  "false". A value of "true" means the search is a federated search that
+  runs on a remote search head, and the originating federated search head
+  assigned the search a search ID (SID) that begins with "scheduler_". A
+  value of "false" means the search does not meet both of those
+  conditions. The "is_scheduled_federated_search_on_rsh" type supports the
+  "=" and "!=" operators.
+* Both federated search types are "false" on the federated search head. To
+  match federated searches, install the rule on the remote search head.
+* The "abort" and "alert" actions of a monitoring rule (a rule that
+  contains the "runtime" predicate) apply to a federated search on a
+  remote search head that is not a detached search when
+  'workload_pools.conf:[general]/apply_rules_to_non_detached_searches'
+  has a value of "true". This is the default value. The Splunk platform
+  skips the "move" action for such a search.
+* When
+  'workload_pools.conf:[general]/apply_rules_to_non_detached_searches'
+  has a value of "false", monitoring rules do not apply to a federated
+  search on a remote search head that is not a detached search.
 * For the "runtime" type, provide the amount of time a search runs in
   a workload pool to trigger a specified action, such as an alert, move, or
   abort. Valid units for runtime values include s, second, seconds, m,
   minute, minutes, h, hour, and hours.
+* For the "indexer_capacity_pressure" type, provide a threshold from 0 to 
+  100. The Splunk platform compares the threshold with the pressure score
+  from the distributed system peers. Supported operators are "=", ">", and
+  "<". For example, "indexer_capacity_pressure>50".
 * Required.
 
 workload_pool = <string>
@@ -184,9 +215,11 @@ predicate = <string>
 * For example, "app=search AND (NOT role=power)".
 * The valid <type> values are "app", "role", "user", "index",
   "indexes_count", "search_type", "search_mode", "search_time_range",
-  "adhoc_search_percentage", "is_federated_search_on_rsh", and
-  "is_scheduled_federated_search_on_rsh". Provide the exact value for the
+  "adhoc_search_percentage", "is_federated_search_on_rsh",
+  "is_scheduled_federated_search_on_rsh", and
+  "indexer_capacity_pressure". Provide the exact value for the
   specified <type>.
+  matches values greater than or equal to 95.
 * For the "app" type, provide the name of the app. For example,
   "app=search".
 * For the "role" type, provide the name of the role. For example,
@@ -224,10 +257,15 @@ predicate = <string>
 * The "is_federated_search_on_rsh" and
   "is_scheduled_federated_search_on_rsh" types support the "=" and "!="
   operators.
-* Rules containing either predicate support only the "filter" action.
-* These predicates are not supported in [workload_rule:<rule_name>] stanzas.
+* Rules that use either the "is_federated_search_on_rsh" or
+  "is_scheduled_federated_search_on_rsh" predicate do not support the
+  "queue" action.
 * To identify scheduled federated searches, install the rule on a remote
   search head that supports these predicate types.
+* For the "indexer_capacity_pressure" type, provide a threshold from 0 to 
+  100. The Splunk platform compares the threshold with the pressure score
+  from the distributed system peers. Supported operators are "=", ">", and
+  "<". For example, "indexer_capacity_pressure>50".
 * Required.
 
 action = filter | queue

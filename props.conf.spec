@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible setting/value pairs for configuring Splunk
 # software's processing properties through props.conf.
@@ -1698,6 +1698,15 @@ unarchive_cmd = <string>
 * This setting applies at input time, when data is first read by Splunk
   software, such as on a forwarder that has configured inputs acquiring the
   data.
+* When 'unarchive_cmd_start_mode' has a value of "direct", the complete
+  invocation, including all configured arguments, must match the string value
+  of an entry in the [allowed_unarchive_commands] stanza in server.conf.
+* Specify the complete invocation as the value of 'unarchive_cmd', not the
+  label of the approval entry.
+* Indexing preview always applies this allowlist, regardless of the value of
+  'unarchive_cmd_start_mode'.
+* A value of "_auto" for 'unarchive_cmd' means the Splunk platform does not
+  require an allowlist entry for this setting.
 * Default: empty string
 
 unarchive_cmd_start_mode = [direct|shell]

@@ -1,4 +1,4 @@
-#  Version 10.6.2.5
+#  Version 10.9.0.3
 #
 # NOTE: sourcetypes.conf is a machine-generated file that stores the document
 # models used by the file classifier for creating source types.

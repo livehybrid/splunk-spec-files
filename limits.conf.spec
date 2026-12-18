@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 ############################################################################
 # OVERVIEW
@@ -898,6 +898,44 @@ indexed_as_exact_metasearch = <boolean>
   'allow_inexact_metasearch' setting is "false". However, some of the
   metasearches might be inconsistent with the results of doing a normal
   search.
+* Default: false
+
+############################################################################
+# TSIDX search
+############################################################################
+
+force_exact_tsidx_evaluation = <boolean>
+* Whether or not the Splunk platform forces exact evaluation of time-series
+  index (tsidx) files and LISPY expressions instead of using the inexact-mode
+  candidate-count shortcut.
+* A tsidx file is the time-series index that the Splunk platform builds for a
+  bucket. A LISPY expression is the compiled predicate that a search
+  evaluates against that index.
+* The candidate-count shortcut can skip evaluating nested search clauses once
+  a partial result set drops below 100, which can return inaccurate results
+  for compound searches.
+* This setting affects only the shortcut that triggers when the candidate
+  count falls below 100. It does not affect the separate shortcut that
+  triggers when the candidate count is exactly 0.
+* A value of "true" means the Splunk platform performs exact tsidx/LISPY
+  evaluation for candidate counts below 100 instead of using the
+  candidate-count shortcut. This behavior might reduce search performance
+  for searches that previously benefited from the shortcut.
+* A value of "false" means the Splunk platform can still use the
+  candidate-count shortcut when evaluating searches against tsidx files and
+  LISPY expressions. This preserves the default behavior, including the
+  possibility that the Splunk platform skips nested search clauses after the
+  candidate count drops below 100.
+* Turn on this setting only when Splunk Support confirms that a compound
+  search with multiple AND-combined clauses returns inaccurate or
+  non-monotonic event counts for a term that has a real tsidx
+  representation. For example, a narrower time range can return more
+  matching events than a wider time range that fully contains it.
+* Because the shortcut activates only when fewer than 100 candidate events
+  remain, forcing exact evaluation adds overhead only to already-small result
+  sets. The performance impact of enabling this setting more broadly has not
+  been validated at scale. 
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
 * Default: false
 
 ############################################################################
@@ -2659,6 +2697,76 @@ maxevents = <integer>
 * Do not change this setting unless instructed to do so by Splunk Support.
 * Default: ENFORCE
 
+postprocess_search_auth_token_policy = noop |
+  WARN-SAFE | WARN-FULL | ENFORCE
+* Controls which authentication token a post-process search uses when the
+  token for the original job is valid and the requesting user differs from
+  the original job owner.
+* If the token for the original job is missing or invalid, the Splunk
+  platform uses the requesting user's token regardless of this setting.
+* If the requesting user is the same user as the original job owner, the
+  Splunk platform uses the requesting user's token regardless of this setting.
+* SPL2 searches use the requesting user's token regardless of this setting.
+* A value of "noop" means the Splunk platform uses the token for the
+  original job when the requesting user differs from the original job owner.
+  The Splunk platform keeps the behavior in effect before this change and
+  does not count occurrences or write messages.
+* A value of "WARN-SAFE" means the Splunk platform keeps the original token
+  and counts each occurrence for post-process searches where the requesting
+  user differs from the original job owner. The platform does not write
+  messages about this setting to splunkd.log or search.log.
+* A value of "WARN-FULL" means the Splunk platform keeps the original token
+  and counts each occurrence for post-process searches where the requesting
+  user differs from the original job owner. For each occurrence, the platform
+  also logs the search identifier, both users, and the capability difference.
+  The splunkd process writes this message to splunkd.log, and a spawned search
+  process writes it to search.log.
+* A value of "ENFORCE" means the Splunk platform uses the requesting user's
+  token for post-process searches where the requesting user differs from the
+  original job owner. The platform does not count occurrences or write messages.
+* The shipped limits.conf assigns this setting a value of "noop". If this
+  setting has no value in the effective configuration, or has an empty or
+  unrecognized value, the Splunk platform behaves as it does when this setting
+  has a value of "ENFORCE".
+* NOTE: Do not change this setting unless Splunk Support instructs you to do so.
+* Default: noop
+
+foreach_reject_unsafe_field_names = noop | WARN-SAFE | WARN-FULL | ENFORCE
+* Controls whether the 'foreach' search command accepts field names that
+  contain '|', '[', ']', or '`', change the commands in its search template,
+  or add an argument subsearch to a template that had none.
+* For full descriptions of these values, see <search_change_flag_name>.
+* A value of "noop", "WARN-SAFE", or "WARN-FULL" permits these field names and
+  preserves the legacy behavior. A value of "ENFORCE" means the Splunk platform
+  rejects these field names.
+* In the warning modes, the Splunk platform counts each affected field name.
+  A value of "WARN-FULL" also displays a warning in the search job and
+  records it in search.log. The warning includes the affected field name,
+  why "ENFORCE" would reject it, and the search ID, saved search name, and
+  app when available.
+* The splunkd process reads this setting at startup.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Do not change this setting unless instructed to do so by Splunk Support.
+* Default: ENFORCE
+
+
+retire_noop_preop_options = noop | WARN-SAFE | WARN-FULL | ENFORCE
+* Controls whether the internal 'noop' search command accepts the 'preop' and
+  'preopreq' options.
+* For full descriptions of these values, see <search_change_flag_name>.
+* A value of "noop", "WARN-SAFE", or "WARN-FULL" permits these options and
+  preserves the legacy behavior. A value of "ENFORCE" means the Splunk platform
+  rejects these options.
+* In the warning modes, the Splunk platform counts each 'noop' command that
+  supplies either option. A value of "WARN-FULL" also causes a search-job
+  warning to identify which options were supplied, without their values.
+* The splunkd process reads this setting at startup.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
+* Do not change this setting unless instructed to do so by Splunk Support.
+* Default: ENFORCE
+
 
 [geomfilter]
 
@@ -4296,6 +4404,21 @@ max_fields_per_acceleration = <unsigned integer>
 * Valid values range from 0 to 50
 * Default: 10
 
+accelerated_field_max_value_size = <positive integer>
+* Maximum size, in bytes, of a string, object, or array value written to an
+  accelerated field in a KV Store collection. The limit applies only to
+  collections that use the local KV Store type, not the cohosted KV Store or
+  KV Service.
+* Strings use their UTF-8 payload size; objects and whole indexed arrays use
+  their BSON size.
+* Fields selected directly by one compound acceleration share this limit.
+  If an accelerated field path matches values inside an array, each matching
+  value is checked against the limit separately.
+* Values at or below the limit are accepted. Values above the limit are
+  rejected before they are written.
+* Do not change this setting unless instructed by Splunk Support.
+* Default: 2500
+
 max_queries_per_batch = <unsigned integer>
 * The maximum number of queries that can be run in a single batch
 * Default: 1000
@@ -4404,6 +4527,25 @@ use_s3_fetch_job = <boolean>
   the external SCS KV Service ExportCollection API to
   download collections from Aurora Database.
 * Default: false
+
+collection_cache_export_lookup_fields_only = <boolean>
+* Whether the collection cache requests selected fields during regular
+  collection exports from KV Service.
+* A value of "true" means the collection cache requests "_key" and the
+  collection's lookup fields from the search context during regular exports, if
+  any are defined.
+* A value of "false" means the collection cache omits "fields" from regular
+  export requests.
+* The collection cache writes only the fields from the lookup to cache files.
+* The collection cache ignores this setting for snapshot exports.
+* If a snapshot export falls back to a regular export, the collection cache
+  applies this setting to the regular export.
+* Do not set this to "true" unless you have first verified that the connected
+  KV Service ExportCollection API omits an unrequested data field when the
+  collection cache sends a "fields" parameter.
+* If KV Service ignores the "fields" parameter, it returns full records.
+* If KV Service rejects the "fields" parameter, the cache fetch fails.
+* Default: true
 
 max_threads_per_s3_fetch_job = <unsigned integer>
 * The maximum number of threads to use when downloading SCS KV Service 
@@ -4563,6 +4705,25 @@ allow_multiple_matching_users = <boolean>
   login, but users with duplicate entries will be unable to login.
 * Default: true
 
+max_concurrent_ldap_connections = <unsigned integer>
+* The maximum number of concurrent Lightweight Directory Access Protocol
+  (LDAP) connections that each search head creates across all LDAP strategies.
+* When the number of concurrent LDAP connections reaches this value, the Splunk
+  platform waits until an existing LDAP connection closes before it creates
+  another LDAP connection.
+  * The wait lasts until a connection slot becomes available or the Splunk
+    platform stops the background operation.
+* Positive values limit the number of concurrent LDAP connections to the
+  specified value across all LDAP strategies on the search head.
+* A value of 0 means there is no limit for concurrent LDAP connections.
+* Setting no limit or a high limit can increase the number of simultaneous
+  connections to LDAP servers.
+* Any login attempt against an LDAP authentication domain consumes this
+  limit, including unauthenticated login requests with invalid credentials.
+  A value that is too low relative to expected concurrent login volume can
+  cause legitimate users to experience login delays under load.
+* Default: 0
+
 max_users_to_precache = <unsigned integer>
 * The maximum number of users that are pre-cached from LDAP after
   reloading auth.
@@ -4634,13 +4795,23 @@ render_chromium_screenshot_delay = <unsigned integer>
 * Default: 0
 
 export_max_file_size = <positive integer>
-* The maximum file size allowed, in megabytes, for Dashboard Studio scheduled
-  exports.
-* Set this value to half of the maximum attachment size of your mail server minus
-  about 1MB, because PNG scheduled exports are attached twice inside of emails.
-  An extra 1MB leaves room for metadata produced during export.
-* If an export exceeds this max file size, Dashboard Studio retries the export
+* The maximum file size, in megabytes, of a Dashboard Studio scheduled PNG
+  export.
+* Dashboard Studio measures the size of the export inside the email, after
+  base64 encoding.
+* PDF exports and ZIP archives of multi-tab PNG exports can reach twice the
+  value of 'export_max_file_size', because the Splunk platform attaches these
+  exports to the email only once.
+  * For example, when 'export_max_file_size' has a value of 8, the maximum file
+    size for a PDF export is 16MB.
+* Set this value to half of the maximum attachment size of your mail server
+  minus about 1MB, because PNG scheduled exports are attached twice inside of
+  emails. An extra 1MB leaves room for metadata produced during export.
+* If an export exceeds its limit, Dashboard Studio retries the export
   at lower resolutions until it creates an export within this limit.
+* If an export still exceeds its limit at the lowest resolution, Dashboard
+  Studio sends the export anyway, and your mail server might reject the
+  attachment.
 * Default: 8
 
 export_max_scale_factor = <positive integer>
@@ -4809,6 +4980,18 @@ max_persistent_connections = <integer>
 * The maximum number of persistent processes that EAI custom REST handlers can create to serve REST API calls in persistent mode.
 * A value of "0" means that there is no limit to the number of processes that the handlers can create.
 * Default: 3000
+
+field_redaction = <boolean>
+* Whether the Splunk platform masks secret-like field values when returned
+  by config REST read paths (properties, configs/conf-*, configs/v1).
+* A value of "true" means the Splunk platform masks matching field values
+  in REST responses.
+* A value of "false" means the Splunk platform returns matching field
+  values in plaintext.
+* Returning these field values in plaintext carries a security risk.
+* NOTE: Do not change this setting unless instructed to do so by Splunk
+  Support.
+* Default: false
 
 [reversedns]
 
@@ -5013,9 +5196,9 @@ checkpoint_async_queue_size = <integer>
 * The scheduler coalesces pending checkpoint operations by collection and row
   key. A later operation for the same checkpoint row replaces the earlier
   pending operation instead of increasing the queue size.
-* If the queue reaches this size, the scheduler drops new checkpoint
-  operations that cannot replace an existing pending operation instead of
-  blocking scheduler threads.
+* If the queue reaches this size, the scheduler drops the least recently
+  updated pending operation to retain a new operation for a different
+  checkpoint row instead of blocking scheduler threads.
 * Dropped checkpoint operations can make the durable checkpoint stale. The
   in-memory scheduler maps remain the primary source of truth while the
   scheduler is running.
@@ -5370,7 +5553,7 @@ enable_cron_schedule_restrictions = <boolean>
   trigger actions.
 * NOTE: Do not change this setting unless instructed to do so by Splunk
   Support.
-* Default: false
+* Default: true
 
 shp_dispatch_to_slave = <boolean>
 * DEPRECATED; use shp_dispatch_to_member instead.
@@ -6425,17 +6608,75 @@ enable_fa_asl = <boolean>
 * Default: false
 
 enable_federated_analytics_service = <boolean>
-* Controls whether Splunk software enables the internal 'fasearch' command
-  and communicates with the Federated Analytics Service.
-* A value of "true" means that Splunk software enables the internal
-  'fasearch' command and communicates with the Federated Analytics Service.
-* A value of "false" means that Splunk software does not enable the
-  'fasearch' command and does not communicate with the Federated Analytics 
+* Whether or not the Splunk platform makes the internal 'fasearch' command
+  available and communicates with the Federated Analytics Service.
+* A value of "true" means that the Splunk platform makes the internal
+  'fasearch' command available and communicates with the Federated Analytics
   Service.
-* This setting must only be enabled by automation as part of the Federation 
+* A value of "false" means that the Splunk platform does not make the internal
+  'fasearch' command available and does not communicate with the Federated
+  Analytics Service.
+* Automation must set this setting to "true" only as part of the Federation
   feature.
 * NOTE: Change this setting only when Splunk Support instructs you to do so.
-* Default: false
+* When this setting has no value, Splunk software applies the behavior 
+  for the "false" value. 
+* No default.
+
+enable_azure_data_source = <boolean>
+* Whether or not users can create Federated Search connections and datasets for
+  Microsoft Azure data sources.
+* A value of "true" means that users can create Federated Search connections
+  and datasets for Microsoft Azure data sources.
+* A value of "false" means that users cannot create Federated Search
+  connections or datasets for Microsoft Azure data sources.
+* When this setting has no value, Splunk software applies the behavior 
+  for the "false" value. 
+* No default.
+
+enable_snowflake_data_source = <boolean>
+* Whether or not users can create Federated Search connections and datasets for
+  Snowflake data sources.
+* A value of "true" means that users can create Federated Search connections
+  and datasets for Snowflake data sources.
+* A value of "false" means that users cannot create Federated Search
+  connections or datasets for Snowflake data sources.
+* When this setting has no value, Splunk software applies the behavior 
+  for the "false" value. 
+* No default.
+
+enable_ddss_data_source = <boolean>
+* Whether or not users can create Federated Search connections and datasets for
+  Dynamic Data Self Storage (DDSS) data sources.
+* A value of "true" means that users can create Federated Search connections
+  and datasets for DDSS data sources.
+* A value of "false" means that users cannot create Federated Search
+  connections or datasets for DDSS data sources.
+* When this setting has no value, Splunk software applies the behavior 
+  for the "false" value. 
+* No default.
+
+fsddss_resource_prefix = <string>
+* Specifies the resource prefix that the Splunk platform adds to Amazon Simple
+  Storage Service (Amazon S3) bucket names and Amazon Simple Queue Service
+  (Amazon SQS) queue names for Dynamic Data Self Storage (DDSS) searches in
+  Federated Search.
+* If this setting has no value, the Splunk platform does not add a resource
+  prefix from this setting to Amazon S3 bucket names or Amazon SQS queue names.
+* No default.
+
+service_query_results_path = <string>
+* Required when 'enable_federated_analytics_service' has a value of "true".
+* Specifies the Amazon Simple Storage Service (Amazon S3) location where the
+  Splunk platform reads Federated Search results. The value must start with
+  "s3://" and include a bucket name.
+* No default.
+
+kms_key_arn = <string>
+* Specifies the Amazon Resource Name (ARN) of the AWS Key Management Service
+  (AWS KMS) key that encrypts the SmartStore bucket that stores Federated
+  Search results.
+* No default.
 
 disable_union_pushdown = <boolean>
 * Whether or not Splunk software suppresses union pushdown for Federated
@@ -6444,6 +6685,16 @@ disable_union_pushdown = <boolean>
   operations to the Federated Analytics Service.
 * A value of "false" means that Splunk software pushes down union operations
   to the Federated Analytics Service.
+* NOTE: Change this setting only when Splunk Support instructs you to do so.
+* Default: false
+
+enable_fa_searchtype = <boolean>
+* Whether or not Splunk Web selects a search interface tab based on the type
+  of results that a federated search produces.
+* A value of "true" means Splunk Web displays event-generating search results
+  on the Events tab and reporting search results on the Statistics tab.
+* A value of "false" means Splunk Web uses the default tab-selection behavior
+  for federated search results.
 * NOTE: Change this setting only when Splunk Support instructs you to do so.
 * Default: false
 
@@ -6508,7 +6759,7 @@ max_number_of_results = <integer>
 * A value of '0' means that the Federated Analytics Service returns the
   default number of results.
 * NOTE: Do not change this setting without consulting Splunk Support.
-* Default: 100000
+* Default: 10000000
 
 results_download_bufsize_mb = <unsigned integer>
 * Limits the overall response size, in megabytes (MB), when a downloader

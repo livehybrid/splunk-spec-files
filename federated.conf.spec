@@ -1,4 +1,4 @@
-#   Version 10.6.2.5
+#   Version 10.9.0.3
 #
 # This file contains possible setting and value pairs for federated provider entries
 # for use when the federated search functionality is enabled.
@@ -163,8 +163,10 @@ useAppContextFromSearch = <boolean>
 
 
 fedSrchIndexesAllowed = <semicolon-separated list>
-* Specifies the federated indexes that this federated provider may search in 
-  transparent mode, when 'allowIndexBasedProviderFiltering' is set to "true".
+* Specifies the federated indexes that this federated provider may search, in
+  both transparent mode and standard mode, when
+  'allowIndexBasedProviderFiltering' is set to "true".
+* Index names are matched without regard to case.
 * This setting works in conjunction with the 'allowIndexBasedProviderFiltering' 
   setting in federated provider stanzas specified in the federated.conf 
   configuration file. 
@@ -175,7 +177,9 @@ fedSrchIndexesAllowed = <semicolon-separated list>
     search queries 'index=prod_data', that provider is included. If the search 
     queries 'index=test_data', the provider is excluded.
   * If 'allowIndexBasedProviderFiltering' has a value of "false", this setting
-    is ignored and providers are not filtered by indexes.
+    is ignored and providers are not filtered by indexes. If
+    'remoteIndexDiscoveryEnabled' has a value of "true", dynamic discovery can
+    still filter providers by the indexes they currently hold.
 * This setting provides a soft enforcement policy, meaning that Splunk software 
   sends any search string that has at least one "allowed" federated index to 
   the federated provider that the federated index is associated with.
@@ -359,6 +363,37 @@ federated.migrated_to = <string>
   search federation. They are typically applicable to all federated providers
   and all search head cluster members.
 
+remoteIndexDiscoveryEnabled = <boolean>
+* Whether or not the federated search head periodically obtains each federated
+  provider's searchable-index list through the federated heartbeat and uses that
+  list to prevent sending the search to providers that have none of the indexes
+  participating in the search.
+* Standard-mode federated providers are included in dynamic discovery only for
+  the 'federate' command, and only when 'federateCmdIndexBasedFiltering' has a
+  value of "true". Other searches do not filter standard-mode providers by
+  discovered indexes.
+* A value of "true" means that the search head uses dynamic discovery for
+  transparent-mode providers, and for standard-mode providers in the 'federate'
+  command, and removes providers that hold none of the indexes targeted by a
+  search.
+* Two filters decide which indexes reach a provider. 'fedSrchIndexesAllowed'
+  is the static filter, which is a fixed per-provider allow list. Dynamic
+  discovery is the dynamic filter, which is the list of indexes the provider
+  currently holds.
+  * The search head applies the static filter first. The static filter caps
+    which indexes the search head can contact the provider for. The search head
+    then intersects that list with the discovered indexes for that provider and
+    contacts the provider only for indexes allowed by both filters.
+* A value of "false" means that dynamic discovery is turned off and the
+  search head does not use heartbeat-based index discovery to filter
+  providers before fan-out.
+* This setting controls only heartbeat-based index discovery. It operates
+  independently of the static 'allowIndexBasedProviderFiltering' setting.
+  When 'remoteIndexDiscoveryEnabled' has a value of "false", the
+  'allowIndexBasedProviderFiltering' setting can still filter providers by their
+  configured 'fedSrchIndexesAllowed' indexes.
+* Default: true
+
 needs_consent = <boolean>
 * A setting of 'true' causes a checkbox to appear in the federated provider
   definition UI. This checkbox requires that users legally acknowledge that
@@ -453,17 +488,28 @@ allowedAndDefaultFederatedProvidersEnabled = <boolean>
 * Default: true
 
 allowCaseInsensitivityForFederatedProvider = <boolean>
-* Specifies whether Splunk software enables case insensitivity for
-  federated provider names.
-* A value of "true" means that federated providers are case-insensitive
-  when they are accessed via REST calls. 
-  * Splunk software uses only one provider instance if multiple entries with 
-    different case variations exist in the federated configuration file. 
-    If you have providers with names that differ only by case, the best 
-    practice is to rename them to ensure uniqueness.
-* A value of "false" means that federated providers are case-sensitive
-  when they are accessed via REST calls.
-* CAUTION: Change this setting only when Splunk Support directs you to do so.
+* Whether or not the Splunk platform matches federated provider names
+  regardless of case.
+* A value of "true" means that the Splunk platform treats federated
+  provider names that differ only by case as duplicate provider names.
+  As a result, do not create federated provider names that differ only by
+  case.
+* A value of "false" means that the Splunk platform treats existing
+  federated provider names that differ by case as separate names during
+  lookup. The Splunk platform rejects new provider names that differ only
+  by case from an existing provider.
+* If this setting has a value of "true" and two or more '[provider://...]'
+  stanzas differ only by case, the Splunk platform treats the affected
+  provider names as a case-only collision.
+* After an upgrade, or if you introduce a case-only collision by editing     
+  federated.conf while splunkd is running, the Splunk platform blocks 
+  federated search with the error message "multiple [provider://...] stanzas 
+  that differ only by case" until you resolve the case-only collision.
+* To resolve a case-only collision, remove all but one of the duplicate
+  '[provider://...]' stanzas from federated.conf, then restart splunkd or
+  reload the federated provider configuration.
+* You must restart the Splunk platform for changes to this setting to
+  take effect.
 * Default: true
 
 useGuidForFederatedProxyBundleId = <boolean>
@@ -478,18 +524,49 @@ useGuidForFederatedProxyBundleId = <boolean>
 * Default: true
 
 allowIndexBasedProviderFiltering = <boolean>
-* Whether or not Splunk software filters federated providers based on the 
+* Whether or not Splunk software filters federated providers based on the
   federated indexes specified in the search string.
 * This setting works in conjunction with the 'fedSrchIndexesAllowed' setting
-  in federated provider stanzas specified in the federated.conf configuration 
+  in federated provider stanzas specified in the federated.conf configuration
   file.
-* A value of "true" means that only federated providers whose 
-  'fedSrchIndexesAllowed' setting matches the federated indexes in the search 
+* A value of "true" means that only federated providers whose
+  'fedSrchIndexesAllowed' setting matches the federated indexes in the search
   are included in federated searches.
+* In the 'federate' command, this setting applies to standard-mode and
+  transparent-mode providers when 'federateCmdIndexBasedFiltering' has a value
+  of "true".
 * A value of "false" means that the 'fedSrchIndexesAllowed' setting won't be 
   used and providers are not filtered by indexes. 
 * NOTE: Do not change this setting unless instructed to do so by Splunk Support.
 * Default: true
+
+federateCmdIndexBasedFiltering = <boolean>
+* Whether or not the 'federate' command filters providers based on the indexes
+  in its provider scope. The provider scope is the search enclosed in square
+  brackets in the 'federate' command.
+* A value of "true" means the 'federate' command sends its provider scope only
+  to the providers that can search at least one index named in the provider
+  scope. The command filters standard-mode and transparent-mode providers.
+  The 'local' provider is never filtered out.
+* This setting works with the 'allowIndexBasedProviderFiltering',
+  'fedSrchIndexesAllowed', and 'remoteIndexDiscoveryEnabled' settings. See
+  those settings for how each one limits the indexes of a provider.
+* The 'federate' command does not filter providers when it cannot identify the
+  indexes in the provider scope. For example, when the provider scope starts
+  with a command other than 'search' or 'multisearch'.
+* A value of "false" means the 'federate' command sends its provider scope to
+  every provider.
+* NOTE: Do not change this setting unless Splunk Support instructs you to.
+* Default: false
+
+allowLoopbackProvider = <boolean>
+* Whether or not a standard-mode federated provider can target the local
+  search head.
+* A value of "true" means standard-mode federated searches can use a
+  provider whose host and port point to the local search head.
+* A value of "false" means standard-mode federated providers cannot target the
+  local search head.
+* Default: false
 
 allowAstProjectionElim = <boolean>
 * Controls whether Splunk software enables projection elimination
@@ -707,6 +784,27 @@ enable_streaming_optimization = <boolean>
 * NOTE: Do not change this setting unless Splunk Support instructs you to do so.
 * Default: true
 
+standaloneFshPureStreamingEnabled = <boolean>
+* Whether or not a federated search head with no indexer peers uses pure
+  streaming optimization for federated searches.
+* A value of "false" means that federated searches on such a federated search
+  head do not use pure streaming optimization. A federated search gets all
+  matching events from the remote search head and builds the timeline from
+  these events.
+* A value of "true" means that if a search is a pure streaming search, Splunk
+  software optimizes the search to send just enough data to display events
+  and the timeline in the user interface, as it does on a federated search
+  head that has indexer peers.
+* If the 'enable_streaming_optimization' setting has a value of "false",
+  federated searches ignore this setting and do not use pure streaming
+  optimization.
+* This setting has no effect on federated search heads that have indexer
+  peers.
+* This setting is used only by federated search heads. Remote search heads
+  follow instructions from federated search heads.
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
+* Default: true
+
 federated_search_retry_count = <unsigned integer>
 * The maximum number of times the federated search head retries a search when a
   remote search head returns an HTTP 429 error indicating too many requests.
@@ -785,6 +883,20 @@ s2s_standard_mode_local_only_commands = <comma-separated list>
 * Change this setting only when instructed to do so by Splunk Support.
 * Default: collect, mcollect, outputlookup, sendalert, sendemail
 
+federateScopedQueryExpansionCommands = <comma-separated list>
+* Lists the commands that the federated search head can expand using its
+  knowledge objects inside the provider scope of a 'federate' command.
+* Applies to local providers and providers that use knowledge objects from
+  the federated search head, as selected by 'use_fsh_ko' or provider settings.
+* Removing a command skips local expansion for that command. Classification
+  then uses the unexpanded pipeline's command type, which can differ from the
+  type of the expanded search.
+* Set an empty value to disable this expansion for all commands on the list.
+* Remote parser classification and the separate 'tstats' data model handling
+  are unaffected by this setting.
+* The setting is read for each new search.
+* Default: from, savedsearch, datamodel
+
 sal_api_base_url = <URL>
 * The base URL for the Cisco Security Analytics and Logging (SAL) API.
 * Supported only on Splunk Cloud Platform.
@@ -806,29 +918,40 @@ rsh_delta_write_timeout = <unsigned integer>
 skipLoadWithoutPpcFor = <comma-separated list>
 * A comma-separated list of internal tags that are responsible for search head
   pool member functions. Adding a tag to this list causes Splunk software to
-  revert to default settings and add redundant caching. 
+  revert to default settings and add redundant caching.
 * Valid values are: "captain_update", "add_sid", and "remove_sid".
 * NOTE: Do not change this setting unless instructed to do so by Splunk Support.
 * No default
 
+useProxyServiceSetEviction = <boolean>
+* Whether or not splunkd evicts proxy-bundle service sets after it purges
+  their bundles and no search references them.
+* A value of "true" means splunkd evicts a service set after it purges its
+  bundle and no search references the service set.
+* A value of "false" means splunkd does not evict proxy-bundle service sets.
+* splunkd reads this setting once at startup.
+* You must restart the Splunk platform for changes to this setting to take
+  effect.
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
+* Default: false
+
 expand_federated_index_wildcard_only = <bool>
-* Controls whether wildcard expansion applies to federated indexes only when 
-  wildcard strings include the "federated:" prefix. 
-* A value of "true" means that federated indexes that match the sequence of 
-  characters in the wildcard string are only included in wildcard expansion if 
-  the wildcard string includes the prefix "federated:". 
-  * For example, if the search "|index=federated:f*" is run on indexes "fin"  
-    and "federated:fedfin", the result of wildcard expansion is 
-    "|index=federated:fedfin
-* A value of "false" means all indexes, including federated indexes, that 
-  match the sequence of characters in the wildcard string are included in 
-  wildcard expansion, even if the wildcard string doesn't include the 
-  "federated:" prefix. 
-  * For example, if the search "|index=f*" is run on indexes "fin" and 
-    "federated:fedfin", after wildcard expansion, the search becomes
-    "|index=fin OR index=federated:fedfin".
-* NOTE: Do not change this setting unless instructed to do so by Splunk Support.  
-* Default: true 
+* Turning off this setting reverts a fix for bare wildcards (such as "index=*")
+  incorrectly matching federated indexes of an incompatible dataset type and
+  causing the search to fail.
+* A value of "true" means a wildcard string is only expanded to match a
+  federated index if the wildcard string itself includes the "federated:"
+  prefix. A bare wildcard, such as "index=f*", matches only local indexes,
+  never federated ones.
+  * For example, if the search "index=f*" is run, the search only matches "fin".
+  * If the search "index=federated:f*" is run, the search matches 
+    "federated:fedfin", because the wildcard string itself carries the 
+    "federated:" prefix.
+* A value of "false" means a wildcard string, whether or not it includes the
+  "federated:" prefix, is expanded to match any local index, and only some federated 
+  indexes, and might raise UI warnings in some cases.
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
+* Default: true
 
 expansionOptimizationEnabled = <boolean>
 * Whether or not the federated search head skips KV field expansion. The
@@ -881,6 +1004,18 @@ proxyBundleToCaptainEnabled = <boolean>
 * A value of "true" means the federated search head (FSH) uses the proxy
   endpoints to route bundles through the SH cluster member to the captain.
 * A value of "false" means the FSH falls back to the legacy single-hop endpoint.
+* NOTE: Do not change this setting unless instructed to do so by Splunk Support.
+* Default: true
+
+transparentRemoteTLPlanSetEnabled = <boolean>
+* Whether or not a federated search head sends the transparent-mode
+  remote timeline plan it generated to remote search heads that advertise
+  support for the feature.
+* A value of "true" means the federated search head can send the
+  "transparent_remotetl_cmd" annex value to available remote search heads.
+* A value of "false" means the federated search head does not send that
+  annex value, so remote search heads use their local timeline planning
+  behavior.
 * NOTE: Do not change this setting unless instructed to do so by Splunk Support.
 * Default: true
 
@@ -1007,6 +1142,7 @@ legacy_aws_federated_index_support = <string>
     boolean = true
   * feature_2.capabilities.timeout.types.unsignedInt = 30
   * proxyBundlesRshForwarding.capabilities.enabled.types.boolean = true
+  * transparentRemoteTLPlanSet.capabilities.enabled.types.boolean = true
 * No default.
 
 ############################################################################
